@@ -17,11 +17,15 @@ from .models import (
     CompanyStatus,
     ConcernLevel,
     Counterparty,
+    CreditPolicy,
     Factor,
     FactorKey,
     FactorOutcome,
     Verdict,
 )
+
+DEFAULT_POLICY = CreditPolicy()
+_AUTO_ALLOWED_DEFAULT: frozenset[ConcernLevel] = frozenset({ConcernLevel.low, ConcernLevel.medium})
 
 # Evidence freshness thresholds (days). Beyond these a required factor is stale -> ABSTAIN.
 FRESHNESS_DAYS: dict[FactorKey, int] = {
@@ -78,31 +82,42 @@ def is_stale(factor: Factor, now: datetime) -> bool:
     return (now - factor.fetched_at).days > threshold
 
 
-def decide(counterparty: Counterparty, factors: list[Factor], now: datetime) -> DecisionResult:
-    """The authoritative verdict. Order: hard flags -> missing -> stale -> age -> GO."""
+def decide(
+    counterparty: Counterparty,
+    factors: list[Factor],
+    now: datetime,
+    policy: CreditPolicy = DEFAULT_POLICY,
+) -> DecisionResult:
+    """Authoritative verdict. Order: hard flags -> policy exclusions -> missing -> stale -> age."""
     by_key = {f.key: f for f in factors}
 
-    # 1. Hard red flags -> NO_GO (unconditional).
+    # 1. Hard red flags (data) -> NO_GO (unconditional).
     red = sorted((f.key for f in factors if is_hard_flag(f)), key=lambda k: k.value)
     if red:
         return DecisionResult(verdict=Verdict.NO_GO, reason="hard_flag", red_flags=red)
 
-    # 2. A missing required factor -> ABSTAIN (never guess).
+    # 2. Institution policy veto: an excluded sector (NAF) -> NO_GO.
+    if counterparty.naf and any(
+        counterparty.naf.startswith(prefix) for prefix in policy.excluded_naf_prefixes
+    ):
+        return DecisionResult(verdict=Verdict.NO_GO, reason="policy:excluded_sector")
+
+    # 3. A missing required factor -> ABSTAIN (never guess).
     missing = REQUIRED - by_key.keys()
     if missing:
         key = sorted(missing, key=lambda k: k.value)[0]
         return DecisionResult(verdict=Verdict.ABSTAIN, reason=f"missing:{key.value}")
 
-    # 3. Stale evidence -> ABSTAIN (fail-safe).
+    # 4. Stale evidence -> ABSTAIN (fail-safe).
     stale = sorted((f.key for f in factors if is_stale(f, now)), key=lambda k: k.value)
     if stale:
         return DecisionResult(verdict=Verdict.ABSTAIN, reason=f"stale:{stale[0].value}")
 
-    # 4. Too young -> ABSTAIN.
-    if counterparty.age_days < MIN_AGE_DAYS:
-        return DecisionResult(verdict=Verdict.ABSTAIN, reason="age<12m")
+    # 5. Below the institution's minimum age -> ABSTAIN.
+    if counterparty.age_days < policy.min_age_months * 30:
+        return DecisionResult(verdict=Verdict.ABSTAIN, reason=f"age<{policy.min_age_months}m")
 
-    # 5. Grounded, active, old enough, no flag -> eligible for human review.
+    # 6. Grounded, active, old enough, no flag, not excluded -> eligible for human review.
     return DecisionResult(verdict=Verdict.GO)
 
 
@@ -124,6 +139,7 @@ def route(
     exposure: float | None,
     exposure_ceiling: float,
     autonomy_enabled: bool,
+    allowed_concerns: frozenset[ConcernLevel] = _AUTO_ALLOWED_DEFAULT,
 ) -> RouteResult:
     """Graded-autonomy routing (authority v2). The model's `concern` routes, but the CODE keeps the
     veto: only a grounded GO, under the exposure ceiling, with a low/medium model concern, lets the
@@ -138,6 +154,6 @@ def route(
         return RouteResult(route=AutonomyRoute.human_approval, reason="exposure_over_ceiling")
     if concern is None:
         return RouteResult(route=AutonomyRoute.human_approval, reason="no_risk_judgement")
-    if concern is ConcernLevel.high:
-        return RouteResult(route=AutonomyRoute.human_approval, reason="concern_high")
+    if concern not in allowed_concerns:
+        return RouteResult(route=AutonomyRoute.human_approval, reason=f"concern:{concern.value}")
     return RouteResult(route=AutonomyRoute.agent_auto, reason=f"auto:{concern.value}")

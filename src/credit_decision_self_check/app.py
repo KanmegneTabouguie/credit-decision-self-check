@@ -24,11 +24,13 @@ from .infrastructure.graph import LangGraphReflexion
 from .infrastructure.langfuse_trace import build_tracer
 from .infrastructure.litellm_advisor import LiteLLMAdvisor
 from .infrastructure.litellm_llm import LiteLLMLlm
+from .infrastructure.policy import load_credit_policy
 from .infrastructure.registry_http import HttpRegistry
 from .infrastructure.screening import StubScreening
 from .infrastructure.settings import Settings
 
 DATA_PATH = Path(__file__).resolve().parents[2] / "data" / "counterparties.json"
+POLICY_PATH = Path(__file__).resolve().parents[2] / "data" / "credit_policy.json"
 
 
 def _build_ports(
@@ -51,10 +53,11 @@ def _build_ports(
 def build_assessor(settings: Settings | None = None) -> DeterministicAssessor | LangGraphReflexion:
     settings = settings or Settings.from_env()
     clock = SystemClock()
+    policy = load_credit_policy(POLICY_PATH)
     registry, insolvency, screening = _build_ports(settings, clock)
 
     if not settings.has_litellm:
-        return DeterministicAssessor(registry, insolvency, screening, clock)
+        return DeterministicAssessor(registry, insolvency, screening, clock, policy)
 
     llm = LiteLLMLlm(
         model=settings.litellm_model_tier,
@@ -77,6 +80,7 @@ def build_assessor(settings: Settings | None = None) -> DeterministicAssessor | 
         trace=trace,
         audit=InMemoryAudit(),
         max_rounds=settings.reflexion_max_rounds,
+        policy=policy,
     )
 
 
@@ -118,7 +122,7 @@ def build_agent(settings: Settings | None = None) -> AgentDecider:
         audit=InMemoryAudit(),
         clock=SystemClock(),
         autonomy_enabled=settings.autonomy_enabled,
-        exposure_ceiling=settings.exposure_ceiling_eur,
+        policy=load_credit_policy(POLICY_PATH),
     )
 
 

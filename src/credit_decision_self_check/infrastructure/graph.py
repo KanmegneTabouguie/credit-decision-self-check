@@ -29,12 +29,13 @@ from ..domain.models import (
     AssessmentRequest,
     AuditRecord,
     Counterparty,
+    CreditPolicy,
     Factor,
     FactorKey,
     Reflection,
     Verdict,
 )
-from ..domain.rules import DecisionResult, decide
+from ..domain.rules import DEFAULT_POLICY, DecisionResult, decide
 
 
 class ReflexionState(TypedDict, total=False):
@@ -65,6 +66,7 @@ class LangGraphReflexion:
         audit: AuditPort,
         max_rounds: int = 2,
         max_refetches: int = 1,
+        policy: CreditPolicy = DEFAULT_POLICY,
     ) -> None:
         self._registry = registry
         self._insolvency = insolvency
@@ -75,6 +77,7 @@ class LangGraphReflexion:
         self._audit = audit
         self._max_rounds = max_rounds
         self._max_refetches = max_refetches
+        self._policy = policy
         self._graph = self._build()
 
     def _build(self) -> Any:
@@ -148,7 +151,8 @@ class LangGraphReflexion:
         return {"factors": factors}
 
     def _decide(self, state: ReflexionState) -> ReflexionState:
-        return {"result": decide(state["counterparty"], state["factors"], state["now"])}
+        result = decide(state["counterparty"], state["factors"], state["now"], self._policy)
+        return {"result": result}
 
     def _draft(self, state: ReflexionState) -> ReflexionState:
         cp, result = state["counterparty"], state["result"]

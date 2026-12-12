@@ -8,8 +8,8 @@ verdict stays deterministic (equivalence gate); the model never overrides the ve
 
 from __future__ import annotations
 
-from ..domain.models import AgentOutcome, AssessmentRequest, AuditRecord, Verdict
-from ..domain.rules import route
+from ..domain.models import AgentOutcome, AssessmentRequest, AuditRecord, CreditPolicy, Verdict
+from ..domain.rules import DEFAULT_POLICY, route
 from .advisory import AdvisoryLayer
 from .ports import Assessor, AuditPort, ClockPort, LlmError
 
@@ -22,14 +22,14 @@ class AgentDecider:
         audit: AuditPort,
         clock: ClockPort,
         autonomy_enabled: bool,
-        exposure_ceiling: float,
+        policy: CreditPolicy = DEFAULT_POLICY,
     ) -> None:
         self._assessor = assessor
         self._advisory = advisory
         self._audit = audit
         self._clock = clock
         self._autonomy_enabled = autonomy_enabled
-        self._exposure_ceiling = exposure_ceiling
+        self._policy = policy
 
     def decide(self, request: AssessmentRequest) -> AgentOutcome:
         assessment = self._assessor.assess(request)
@@ -46,8 +46,9 @@ class AgentDecider:
             verdict=assessment.verdict,
             concern=concern,
             exposure=request.exposure_amount,
-            exposure_ceiling=self._exposure_ceiling,
+            exposure_ceiling=self._policy.exposure_ceiling_eur,
             autonomy_enabled=self._autonomy_enabled,
+            allowed_concerns=frozenset(self._policy.auto_allowed_concerns),
         )
         outcome = AgentOutcome(
             assessment=assessment,
@@ -56,7 +57,7 @@ class AgentDecider:
             provisional=result.route.value == "agent_auto",
             reason=result.reason,
             exposure=request.exposure_amount,
-            exposure_ceiling=self._exposure_ceiling,
+            exposure_ceiling=self._policy.exposure_ceiling_eur,
         )
         self._audit.record(
             AuditRecord(

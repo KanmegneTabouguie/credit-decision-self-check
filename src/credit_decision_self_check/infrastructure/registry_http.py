@@ -51,6 +51,8 @@ class HttpRegistry:
         siren = str(record["siren"])
         name = str(record.get("nom_complet") or record.get("nom_raison_sociale") or siren)
         status = _STATUS.get(str(record.get("etat_administratif") or ""), CompanyStatus.unknown)
+        siege = record.get("siege") or {}
+        naf = str(siege.get("activite_principale") or "") or None
         counterparty = Counterparty(
             siren=siren,
             name=name,
@@ -59,6 +61,7 @@ class HttpRegistry:
             status=status,
             fetched_at=now,
             lei=lookup_lei(siren) if self._fetch_lei else None,
+            naf=naf,
             provenance=[Provenance(source=_SOURCE, ref=siren)],
         )
         return Resolution(counterparty=counterparty, ambiguous=False)

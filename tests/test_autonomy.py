@@ -12,6 +12,7 @@ from credit_decision_self_check.domain.models import (
     AssessmentRequest,
     AutonomyRoute,
     ConcernLevel,
+    CreditPolicy,
     Verdict,
 )
 from credit_decision_self_check.domain.rules import route
@@ -31,7 +32,7 @@ def _agent(
         audit=InMemoryAudit(),
         clock=EVAL_CLOCK,
         autonomy_enabled=enabled,
-        exposure_ceiling=ceiling,
+        policy=CreditPolicy(exposure_ceiling_eur=ceiling),
     )
 
 
@@ -43,7 +44,7 @@ def test_route_go_low_is_agent_auto() -> None:
 
 def test_route_go_high_is_human() -> None:
     r = route(Verdict.GO, ConcernLevel.high, 1000, _CEILING, autonomy_enabled=True)
-    assert r.route is AutonomyRoute.human_approval and r.reason == "concern_high"
+    assert r.route is AutonomyRoute.human_approval and r.reason == "concern:high"
 
 
 def test_route_over_ceiling_is_human_even_if_low() -> None:

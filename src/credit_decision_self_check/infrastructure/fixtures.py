@@ -54,6 +54,7 @@ class FixtureRegistry(_FixtureBase):
             return Resolution(counterparty=None, ambiguous=True)
         fetched_at = self._clock.now() - timedelta(days=int(record["registry_days_ago"]))
         lei = record.get("lei")
+        naf = record.get("naf")
         counterparty = Counterparty(
             siren=str(record["siren"]),
             name=str(record["name"]),
@@ -62,6 +63,7 @@ class FixtureRegistry(_FixtureBase):
             status=CompanyStatus(str(record["status"])),
             fetched_at=fetched_at,
             lei=str(lei) if lei is not None else None,
+            naf=str(naf) if naf is not None else None,
             provenance=[Provenance(source=_REGISTRY_SOURCE, ref=str(record["siren"]))],
         )
         return Resolution(counterparty=counterparty, ambiguous=False)

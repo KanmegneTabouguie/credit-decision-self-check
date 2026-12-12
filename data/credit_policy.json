@@ -1,0 +1,7 @@
+{
+  "_note": "Institution credit policy (hard rules = code VETO). Configurable, not hard-coded. The soft, cited guidelines live in the EBA doc (R2); this is the structured policy the code enforces.",
+  "min_age_months": 12,
+  "excluded_naf_prefixes": ["92"],
+  "exposure_ceiling_eur": 50000,
+  "auto_allowed_concerns": ["low", "medium"]
+}

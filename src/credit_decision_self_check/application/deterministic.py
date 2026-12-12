@@ -7,8 +7,8 @@ verdict (the equivalence gate). No LLM here: the explanation is the deterministi
 
 from __future__ import annotations
 
-from ..domain.models import Assessment, AssessmentRequest
-from ..domain.rules import decide
+from ..domain.models import Assessment, AssessmentRequest, CreditPolicy
+from ..domain.rules import DEFAULT_POLICY, decide
 from . import engine
 from .ports import ClockPort, InsolvencyPort, RegistryPort, ScreeningPort
 
@@ -20,11 +20,13 @@ class DeterministicAssessor:
         insolvency: InsolvencyPort,
         screening: ScreeningPort,
         clock: ClockPort,
+        policy: CreditPolicy = DEFAULT_POLICY,
     ) -> None:
         self._registry = registry
         self._insolvency = insolvency
         self._screening = screening
         self._clock = clock
+        self._policy = policy
 
     def assess(self, request: AssessmentRequest) -> Assessment:
         now = self._clock.now()
@@ -33,5 +35,5 @@ class DeterministicAssessor:
             return engine.abstain_unresolved(request, resolution.ambiguous)
         cp = resolution.counterparty
         factors = engine.gather_factors(cp, self._insolvency, self._screening)
-        result = decide(cp, factors, now)
+        result = decide(cp, factors, now, self._policy)
         return engine.build_assessment(cp, result, factors, engine.explain(cp, result))

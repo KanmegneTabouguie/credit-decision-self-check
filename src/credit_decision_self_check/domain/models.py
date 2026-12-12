@@ -80,7 +80,31 @@ class Counterparty(BaseModel):
     status: CompanyStatus
     fetched_at: datetime  # registry fetch time (freshness of registry-derived factors)
     lei: str | None = None
+    naf: str | None = None  # principal activity code (sector), for policy exclusions
     provenance: list[Provenance] = Field(default_factory=list)
+
+
+class CreditPolicy(BaseModel):
+    """The institution's hard credit policy (configurable). Consulted by the code as a VETO."""
+
+    model_config = {"frozen": True}
+
+    min_age_months: int = 12
+    excluded_naf_prefixes: list[str] = Field(default_factory=list)
+    exposure_ceiling_eur: float = 50000.0
+    auto_allowed_concerns: list[ConcernLevel] = Field(
+        default_factory=lambda: [ConcernLevel.low, ConcernLevel.medium]
+    )
+
+
+class GuidelineSnippet(BaseModel):
+    """A cited passage from a public guideline (e.g. EBA GL 2020/06). Transparency only."""
+
+    model_config = {"frozen": True}
+
+    source: str
+    section: str
+    text: str
 
 
 class Resolution(BaseModel):
@@ -112,6 +136,7 @@ class Assessment(BaseModel):
     explanation: str = ""
     reason: str | None = None
     reflection: Reflection = Reflection()
+    guidelines: list[GuidelineSnippet] = Field(default_factory=list)
 
 
 class AssessmentRequest(BaseModel):

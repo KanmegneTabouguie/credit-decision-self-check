@@ -122,6 +122,22 @@
       "sanctions_days_ago": 3
     },
     {
+      "aliases": ["casino co", "552100562"],
+      "resolve": "ok",
+      "siren": "552100562",
+      "name": "CASINO CO",
+      "legal_form": "SAS",
+      "age_days": 3000,
+      "status": "active",
+      "lei": null,
+      "naf": "92.00Z",
+      "registry_days_ago": 0,
+      "collective_procedure": "none",
+      "collective_days_ago": 1,
+      "sanctions": "clear",
+      "sanctions_days_ago": 0
+    },
+    {
       "aliases": ["ambiguous co"],
       "resolve": "ambiguous"
     }
