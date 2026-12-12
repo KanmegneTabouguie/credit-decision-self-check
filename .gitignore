@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# env / secrets
+.env
+*.key
+
+# comms (never committed)
+linkedin-post.md
+linkedin-assets/
+
+# blog build
+blog/node_modules/
+blog/dist/

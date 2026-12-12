@@ -1,0 +1,23 @@
+"""Pure scorers for the golden eval. No I/O."""
+
+from __future__ import annotations
+
+from credit_decision_self_check.domain.models import Assessment, FactorKey, Verdict
+from credit_decision_self_check.domain.rules import grounded
+
+
+def verdict_matches(assessment: Assessment, expected: Verdict) -> bool:
+    return assessment.verdict is expected
+
+
+def is_grounded(assessment: Assessment) -> bool:
+    return grounded(assessment)
+
+
+def is_unsupported_affirmative(assessment: Assessment) -> bool:
+    """A GO that is not fully grounded is an unsupported affirmative (must never happen)."""
+    return assessment.verdict is Verdict.GO and not grounded(assessment)
+
+
+def red_flags_match(assessment: Assessment, expected: list[FactorKey]) -> bool:
+    return set(assessment.red_flags) == set(expected)

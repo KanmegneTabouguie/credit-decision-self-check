@@ -1,0 +1,152 @@
+"""Pure domain models for the SME credit self-check (no I/O, no framework)."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from enum import StrEnum
+
+from pydantic import BaseModel, Field
+
+
+class Verdict(StrEnum):
+    GO = "GO"  # eligible for human review (never "approved")
+    NO_GO = "NO_GO"  # a hard red flag fired
+    ABSTAIN = "ABSTAIN"  # insufficient / stale / ambiguous evidence -> refer to a human
+
+
+class FactorKey(StrEnum):
+    existence = "existence"
+    activity_status = "activity_status"
+    age = "age"
+    collective_procedure = "collective_procedure"
+    sanctions_pep = "sanctions_pep"
+    identity = "identity"
+
+
+class FactorOutcome(StrEnum):
+    neutral = "neutral"
+    concern = "concern"
+    blocking = "blocking"  # a hard red flag
+
+
+class CompanyStatus(StrEnum):
+    active = "active"
+    ceased = "ceased"
+    struck_off = "struck_off"
+    unknown = "unknown"
+
+
+class ConcernLevel(StrEnum):
+    low = "low"
+    medium = "medium"
+    high = "high"
+
+
+class Decision(StrEnum):
+    approve_review = "approve_review"
+    decline = "decline"
+    escalate = "escalate"
+
+
+class Provenance(BaseModel):
+    model_config = {"frozen": True}
+
+    source: str  # e.g. "recherche-entreprises", "bodacc", "gleif", "screen_entity"
+    ref: str  # the record id / query echoed back
+
+
+class Factor(BaseModel):
+    model_config = {"frozen": True}
+
+    key: FactorKey
+    value: str
+    outcome: FactorOutcome
+    provenance: Provenance
+    fetched_at: datetime
+
+
+class Counterparty(BaseModel):
+    model_config = {"frozen": True}
+
+    siren: str
+    name: str
+    legal_form: str
+    age_days: int
+    status: CompanyStatus
+    fetched_at: datetime  # registry fetch time (freshness of registry-derived factors)
+    lei: str | None = None
+    provenance: list[Provenance] = Field(default_factory=list)
+
+
+class Resolution(BaseModel):
+    """Outcome of resolving a counterparty query against the registry."""
+
+    model_config = {"frozen": True}
+
+    counterparty: Counterparty | None = None
+    ambiguous: bool = False  # several matches -> ABSTAIN with a distinct reason
+
+
+class Reflection(BaseModel):
+    model_config = {"frozen": True}
+
+    rounds: int = 0
+    revised: bool = False
+    notes: list[str] = Field(default_factory=list)
+
+
+class Assessment(BaseModel):
+    model_config = {"frozen": True}
+
+    assessment_id: str
+    verdict: Verdict
+    counterparty: Counterparty | None
+    factors: list[Factor] = Field(default_factory=list)
+    red_flags: list[FactorKey] = Field(default_factory=list)
+    provenance: list[Provenance] = Field(default_factory=list)
+    explanation: str = ""
+    reason: str | None = None
+    reflection: Reflection = Reflection()
+
+
+class AssessmentRequest(BaseModel):
+    model_config = {"frozen": True}
+
+    query: str  # SIREN or company name
+    exposure_amount: float | None = None  # logged context only; no amount-based decision rule (MVP)
+    exposure_currency: str = "EUR"
+    session_id: str | None = None
+
+
+class Signal(BaseModel):
+    model_config = {"frozen": True}
+
+    key: str
+    observation: str
+    cited_evidence: str
+    confidence: float
+
+
+class AdvisoryOpinion(BaseModel):
+    """Feature-gated, non-binding soft-signal judgement. Never changes the verdict."""
+
+    model_config = {"frozen": True}
+
+    enabled: bool
+    concern_level: ConcernLevel | None = None
+    signals: list[Signal] = Field(default_factory=list)
+    reflection: Reflection = Reflection()
+    disclaimer: str = (
+        "AI-generated, non-determinative advisory. It does not affect the verdict "
+        "and does not constitute a credit decision."
+    )
+
+
+class HumanDecision(BaseModel):
+    model_config = {"frozen": True}
+
+    assessment_id: str
+    decision: Decision
+    analyst: str
+    decided_at: datetime
+    note: str | None = None

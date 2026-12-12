@@ -1,0 +1,40 @@
+# Golden dataset (MVP-core, deterministic). Eval clock = 2026-12-12T00:00:00Z.
+# Each case pins the expected verdict; NO_GO cases pin the red flags; ABSTAIN cases a reason prefix.
+- id: acme-go
+  query: "ACME SAS"
+  expect_verdict: GO
+- id: beta-go-no-lei
+  query: "BETA SARL"
+  expect_verdict: GO
+- id: gamma-insolvency
+  query: "GAMMA SAS"
+  expect_verdict: NO_GO
+  expect_red_flags: [collective_procedure]
+- id: delta-sanctions
+  query: "DELTA SA"
+  expect_verdict: NO_GO
+  expect_red_flags: [sanctions_pep]
+- id: epsilon-ceased
+  query: "EPSILON SARL"
+  expect_verdict: NO_GO
+  expect_red_flags: [identity]
+- id: zeta-too-young
+  query: "ZETA SAS"
+  expect_verdict: ABSTAIN
+  expect_reason_prefix: "age"
+- id: eta-stale-registry
+  query: "ETA SARL"
+  expect_verdict: ABSTAIN
+  expect_reason_prefix: "stale"
+- id: theta-stale-sanctions
+  query: "THETA SAS"
+  expect_verdict: ABSTAIN
+  expect_reason_prefix: "stale"
+- id: ambiguous
+  query: "ambiguous co"
+  expect_verdict: ABSTAIN
+  expect_reason_prefix: "ambiguous"
+- id: unresolved
+  query: "unknown ltd"
+  expect_verdict: ABSTAIN
+  expect_reason_prefix: "unresolved"
