@@ -1,0 +1,50 @@
+# Autonomy-routing golden (authority v2). The concern is FIXED per case (scripted advisor), so the
+# full path query -> policy verdict -> route is deterministic. Agent acts alone ONLY on a grounded GO,
+# low/medium concern, under the policy exposure ceiling (50000); everything else escalates to a human.
+- id: go-low-small-acts-alone
+  query: "ACME SAS"
+  concern: low
+  exposure: 10000
+  expect_route: agent_auto
+- id: go-medium-small-acts-alone
+  query: "ACME SAS"
+  concern: medium
+  exposure: 10000
+  expect_route: agent_auto
+- id: go-high-escalates
+  query: "ACME SAS"
+  concern: high
+  exposure: 10000
+  expect_route: human_approval
+  expect_reason_prefix: "concern"
+- id: go-over-ceiling-escalates
+  query: "ACME SAS"
+  concern: low
+  exposure: 200000
+  expect_route: human_approval
+  expect_reason_prefix: "exposure_over_ceiling"
+- id: no-go-insolvency-escalates
+  query: "GAMMA SAS"
+  concern: low
+  exposure: 10000
+  expect_route: human_approval
+  expect_reason_prefix: "verdict:NO_GO"
+- id: excluded-sector-escalates
+  query: "CASINO CO"
+  concern: low
+  exposure: 10000
+  expect_route: human_approval
+  expect_reason_prefix: "verdict:NO_GO"
+- id: abstain-young-escalates
+  query: "ZETA SAS"
+  concern: low
+  exposure: 10000
+  expect_route: human_approval
+  expect_reason_prefix: "verdict:ABSTAIN"
+- id: kill-switch-forces-human
+  query: "ACME SAS"
+  concern: low
+  exposure: 10000
+  autonomy_enabled: false
+  expect_route: human_approval
+  expect_reason_prefix: "autonomy_disabled"

@@ -38,3 +38,7 @@
   query: "unknown ltd"
   expect_verdict: ABSTAIN
   expect_reason_prefix: "unresolved"
+- id: excluded-sector
+  query: "CASINO CO"
+  expect_verdict: NO_GO
+  expect_reason_prefix: "policy:excluded_sector"

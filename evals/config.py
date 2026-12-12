@@ -9,9 +9,21 @@ from typing import Any
 import yaml
 from pydantic import BaseModel
 
+from credit_decision_self_check.application.advisory import AdvisoryLayer
+from credit_decision_self_check.application.agent import AgentDecider
 from credit_decision_self_check.application.deterministic import DeterministicAssessor
 from credit_decision_self_check.application.ports import ClockPort
-from credit_decision_self_check.domain.models import AssessmentRequest, FactorKey, Verdict
+from credit_decision_self_check.domain.models import (
+    AdvisoryCritique,
+    AdvisoryOpinion,
+    Assessment,
+    AssessmentRequest,
+    AutonomyRoute,
+    ConcernLevel,
+    FactorKey,
+    Verdict,
+)
+from credit_decision_self_check.infrastructure.audit import InMemoryAudit
 from credit_decision_self_check.infrastructure.clock import FixedClock
 from credit_decision_self_check.infrastructure.fixtures import (
     FixtureInsolvency,
@@ -19,12 +31,15 @@ from credit_decision_self_check.infrastructure.fixtures import (
     FixtureScreening,
     load_fixture_data,
 )
+from credit_decision_self_check.infrastructure.policy import load_credit_policy
 
 from .scorers import is_grounded, is_unsupported_affirmative, red_flags_match, verdict_matches
 
 EVAL_CLOCK = FixedClock(datetime(2026, 12, 12, tzinfo=UTC))
 DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "counterparties.json"
+POLICY_PATH = Path(__file__).resolve().parents[1] / "data" / "credit_policy.json"
 SCENARIOS_PATH = Path(__file__).with_name("scenarios.yaml")
+AUTONOMY_PATH = Path(__file__).with_name("autonomy.yaml")
 
 
 class Scenario(BaseModel):
@@ -59,6 +74,7 @@ def build_assessor(clock: ClockPort = EVAL_CLOCK) -> DeterministicAssessor:
         insolvency=FixtureInsolvency(data, clock),
         screening=FixtureScreening(data, clock),
         clock=clock,
+        policy=load_credit_policy(POLICY_PATH),
     )
 
 
@@ -117,4 +133,86 @@ def run_eval() -> EvalReport:
         grounding_rate=grounded_count / total,
         unsupported_affirmative=unsupported,
         hard_flag_integrity=hard_flag_integrity,
+    )
+
+
+class _FixedConcernAdvisor:
+    """An AdvisorPort that returns a fixed concern, so the autonomy golden is deterministic."""
+
+    def __init__(self, concern: ConcernLevel) -> None:
+        self._concern = concern
+
+    def propose(self, assessment: Assessment, exposure: float | None) -> AdvisoryOpinion:
+        return AdvisoryOpinion(enabled=True, concern_level=self._concern)
+
+    def critique(self, opinion: AdvisoryOpinion) -> AdvisoryCritique:
+        return AdvisoryCritique(satisfied=True)
+
+
+class AutonomyScenario(BaseModel):
+    id: str
+    query: str
+    concern: ConcernLevel = ConcernLevel.low
+    exposure: float | None = None
+    autonomy_enabled: bool = True
+    expect_route: AutonomyRoute
+    expect_reason_prefix: str | None = None
+
+
+class AutonomyCaseResult(BaseModel):
+    id: str
+    ok: bool
+    expected: AutonomyRoute
+    actual: AutonomyRoute
+    detail: str = ""
+
+
+class AutonomyReport(BaseModel):
+    cases: list[AutonomyCaseResult]
+    total: int
+    route_accuracy: float
+
+
+def load_autonomy_scenarios() -> list[AutonomyScenario]:
+    raw: Any = yaml.safe_load(AUTONOMY_PATH.read_text(encoding="utf-8"))
+    return [AutonomyScenario(**item) for item in raw]
+
+
+def run_autonomy_eval() -> AutonomyReport:
+    """Golden over the full query -> policy verdict -> autonomy route path, with a fixed concern."""
+    policy = load_credit_policy(POLICY_PATH)
+    cases: list[AutonomyCaseResult] = []
+    for scenario in load_autonomy_scenarios():
+        agent = AgentDecider(
+            assessor=build_assessor(),
+            advisory=AdvisoryLayer(_FixedConcernAdvisor(scenario.concern), enabled=True),
+            audit=InMemoryAudit(),
+            clock=EVAL_CLOCK,
+            autonomy_enabled=scenario.autonomy_enabled,
+            policy=policy,
+        )
+        outcome = agent.decide(
+            AssessmentRequest(query=scenario.query, exposure_amount=scenario.exposure)
+        )
+        ok = outcome.route is scenario.expect_route
+        detail = ""
+        if scenario.expect_reason_prefix and not outcome.reason.startswith(
+            scenario.expect_reason_prefix
+        ):
+            ok = False
+            detail = f"reason={outcome.reason!r}"
+        cases.append(
+            AutonomyCaseResult(
+                id=scenario.id,
+                ok=ok,
+                expected=scenario.expect_route,
+                actual=outcome.route,
+                detail=detail,
+            )
+        )
+    total = len(cases)
+    return AutonomyReport(
+        cases=cases,
+        total=total,
+        route_accuracy=sum(c.ok for c in cases) / total,
     )
