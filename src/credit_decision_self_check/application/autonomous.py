@@ -33,6 +33,7 @@ from .ports import (
     AuditPort,
     ClockPort,
     InsolvencyPort,
+    LlmError,
     RegistryPort,
     ScreeningPort,
     ToolCall,
@@ -109,7 +110,10 @@ class AutonomousCreditAgent:
 
         while steps < self._max_steps:
             steps += 1
-            calls = self._llm.step(messages, TOOLS)
+            try:
+                calls = self._llm.step(messages, TOOLS)
+            except LlmError:
+                break  # fail safe -> no decision -> ABSTAIN
             if not calls:
                 break
             submit = next((c for c in calls if c.name == "submit_decision"), None)

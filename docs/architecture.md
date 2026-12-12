@@ -136,6 +136,8 @@ record, Art. 12).
 | AD14 | **Feature-gating + reversibility** for the advisory layer: flag OFF by default -> documented parked error | the roadmap's gating/reversibility rule; the decision layer never depends on advice |
 | AD15 | **AI-Act high-risk control mapping** (oversight, transparency, non-determinative, accuracy, data governance) is a design input, not an afterthought | Annex III creditworthiness; see 8 |
 
+| AD16 | **Optional fully-autonomous mode (authority v3), kill-switch OFF by default** (`AGENT_AUTONOMOUS`): a bounded tool-calling agent where the **model chooses the skills AND decides the verdict**. Compensating controls: a **sanctions/PEP legal floor** (a model GO on a hit -> NO_GO; a compliance control, not a credit judgement), the **deterministic engine in shadow** (divergence logged, never overrides), **bounded steps -> ABSTAIN**, full **audit** + HITL, prompt identity on each call | the user explicitly chose full autonomy; this is the defensible build of it (floor + shadow + audit + kill-switch); the equivalence gate becomes a **divergence monitor**, not a hard gate, in this mode |
+
 Each becomes a short ADR file at implementation (as in #1-#4's `docs/adr/`), **code-verified** with
 explicit feature-gating + reversibility (AD4/AD14) and the oversight/SoD controls (AD6/AD13/AD15).
 

@@ -8,9 +8,16 @@ from pathlib import Path
 
 from .application.advisory import AdvisoryLayer
 from .application.agent import AgentDecider
+from .application.autonomous import AutonomousCreditAgent
 from .application.deterministic import DeterministicAssessor
 from .application.ports import InsolvencyPort, RegistryPort, ScreeningPort
-from .domain.models import AdvisoryOpinion, AgentOutcome, Assessment, AssessmentRequest
+from .domain.models import (
+    AdvisoryOpinion,
+    AgentOutcome,
+    Assessment,
+    AssessmentRequest,
+    AutonomousOutcome,
+)
 from .infrastructure.audit import InMemoryAudit
 from .infrastructure.bodacc_http import HttpInsolvency
 from .infrastructure.clock import SystemClock
@@ -24,6 +31,7 @@ from .infrastructure.graph import LangGraphReflexion
 from .infrastructure.guidelines import FileGuidelineRetriever
 from .infrastructure.langfuse_trace import build_tracer
 from .infrastructure.litellm_advisor import LiteLLMAdvisor
+from .infrastructure.litellm_agent import LiteLLMAgentLlm
 from .infrastructure.litellm_llm import LiteLLMLlm
 from .infrastructure.policy import load_credit_policy
 from .infrastructure.registry_http import HttpRegistry
@@ -135,3 +143,37 @@ def decide(
     query: str, exposure: float | None = None, settings: Settings | None = None
 ) -> AgentOutcome:
     return build_agent(settings).decide(AssessmentRequest(query=query, exposure_amount=exposure))
+
+
+def build_autonomous_agent(settings: Settings | None = None) -> AutonomousCreditAgent:
+    """Authority v3: the fully-autonomous agent (the MODEL decides). Behind a kill-switch; the
+    deterministic engine runs in shadow and the sanctions legal floor still overrides a GO."""
+    settings = settings or Settings.from_env()
+    clock = SystemClock()
+    policy = load_credit_policy(POLICY_PATH)
+    registry, insolvency, screening = _build_ports(settings, clock)
+    llm = LiteLLMAgentLlm(
+        model=settings.litellm_model_tier,
+        base_url=settings.litellm_base_url,
+        api_key=settings.litellm_api_key,
+    )
+    shadow = DeterministicAssessor(registry, insolvency, screening, clock, policy)
+    return AutonomousCreditAgent(
+        registry=registry,
+        insolvency=insolvency,
+        screening=screening,
+        clock=clock,
+        llm=llm,
+        audit=InMemoryAudit(),
+        shadow=shadow,
+    )
+
+
+def decide_autonomous(
+    query: str, exposure: float | None = None, settings: Settings | None = None
+) -> AutonomousOutcome:
+    settings = settings or Settings.from_env()
+    if not settings.agent_autonomous:
+        raise RuntimeError("autonomous agent is OFF (AGENT_AUTONOMOUS=false); kill-switch engaged")
+    request = AssessmentRequest(query=query, exposure_amount=exposure)
+    return build_autonomous_agent(settings).assess(request)

@@ -25,6 +25,8 @@ class Settings:
     credit_live: bool
     screen_entity_url: str
     autonomy_enabled: bool
+    # kill-switch for the fully-autonomous agent (model decides); OFF default
+    agent_autonomous: bool
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -42,6 +44,7 @@ class Settings:
             credit_live=_flag("CREDIT_LIVE"),
             screen_entity_url=os.getenv("SCREEN_ENTITY_URL", ""),
             autonomy_enabled=_flag("AUTONOMY_ENABLED"),
+            agent_autonomous=_flag("AGENT_AUTONOMOUS"),
         )
 
     @property
