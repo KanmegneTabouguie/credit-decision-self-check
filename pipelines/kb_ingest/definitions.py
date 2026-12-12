@@ -12,11 +12,14 @@ from __future__ import annotations
 
 import dagster as dg
 
-from . import assets
+from . import assets, checks, sensors
 from .resources import GatewayEmbeddings, PgVectorStore, R2Resource
 
 defs = dg.Definitions(
     assets=dg.load_assets_from_modules([assets]),
+    asset_checks=[checks.chunks_cite_known_sources],
+    jobs=[sensors.kb_ingest_job],
+    sensors=[sensors.r2_guidelines_sensor],
     resources={
         "r2": R2Resource(
             endpoint=dg.EnvVar("R2_ENDPOINT"),

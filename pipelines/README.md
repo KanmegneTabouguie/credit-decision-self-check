@@ -31,4 +31,13 @@ uv run --extra pipeline dagster asset materialize \
 2. Add an entry (R2 key + keyword filter) to `kb_ingest/documents.py`.
 3. Materialise its partition (UI backfill or the headless command above).
 
+## Quality gate + automation
+- **Asset check** `chunks_cite_known_sources` (`kb_ingest/checks.py`): every chunk in pgvector must
+  cite a source registered in `documents.py` - catches drift / stray collections before the agent can
+  cite something untraceable. Runs with the `pgvector_index` asset.
+- **Sensor** `r2_guidelines_sensor` (`kb_ingest/sensors.py`): polls the R2 guidelines prefix every
+  5 min and auto-materialises a document's partition when its PDF changes (ETag cursor; `run_key`
+  dedup). Enable it in `dagster dev` (sensors are off until toggled on). A brand-new document still
+  needs a partition key in `documents.py`; the sensor reports unregistered PDFs it sees.
+
 The verdict never depends on the KB - guidelines are cited only (see the app's `GuidelinePort`).
