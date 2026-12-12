@@ -34,7 +34,7 @@ A golden dataset only guards what has a correct answer. The model's *judgement q
 different instrument (a human + a judge, over the real traces). Conflating them either makes CI flaky
 or leaves quality unmeasured. So: the decision and the autonomy routing are **hard-gated in GitHub**;
 the bounded model judgement (the `concern` that routes autonomy, and the explanation/citation quality)
-is **measured in Langfuse** — which is exactly where the honest finding lives: *does the bounded model
+is **measured in Langfuse**, which is exactly where the honest finding lives: *does the bounded model
 judgement add value over the deterministic rules, once the AI-Act cost is counted?*
 
 ## How to run
