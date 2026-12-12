@@ -90,6 +90,21 @@ E7 (observabilité) restent séparés** (compétences distinctes).
 - **S10.3** **Confinement + réversibilité** : `concern_level` **ne change jamais `verdict`** (test de confinement) ; flag **OFF -> erreur parked documentée** (jamais un vide silencieux). *Traces :* NFR6, AD14.
 - **S10.4** **Éval consultative** : fidélité du `concern_level` aux preuves citées, consistance inter-runs, accord avec un label humain ; produire le **finding comparatif** (le jugement borné du modèle ajoute-t-il de la valeur vs les règles, coût AI-Act inclus ?). *Traces :* PRD §9, §12.
 
+## E11 - Politique de crédit de l'établissement en config (construit)
+- **S11.1** **`CreditPolicy` + `data/credit_policy.json`** (âge min, NAF exclus, plafond, concerns auto-autorisés) + loader `PolicyPort`. *Traces :* AD4. **Fait.**
+- **S11.2** `decide` vète les **secteurs exclus** (`Counterparty.naf`) -> `NO_GO policy:excluded_sector` ; utilise l'âge min de la politique (était en dur). *Traces :* veto politique. **Fait** (`test_policy`).
+- **S11.3** `route` utilise le **plafond + concerns autorisés** de la politique (était env/dur). *Traces :* AD4. **Fait.**
+
+## E12 - Vraies guidelines publiques, citées (construit)
+- **S12.1** Archiver le vrai PDF **EBA/GL/2020/06** dans **R2 shared-infra** + `scripts/ingest_guidelines.py` -> corpus de chunks commité. *Traces :* PRD §1b. **Fait.**
+- **S12.2** `GuidelinePort` + **retriever lexical léger** sur le vrai texte EBA (déterministe, offline). *Traces :* PRD §1b. **Fait** (`test_guidelines`).
+- **S12.3** Attacher les passages cités à chaque évaluation ; le draft LLM les **cite** ; **cité-uniquement** (verdict/concern/route inchangés). Vrai RAG par embeddings reporté à #10. *Traces :* PRD §1b. **Fait.**
+
+## E13 - Agent à autonomie graduée (authority v2, construit)
+- **S13.1** `rules.route()` + `AgentDecider` + `AgentOutcome` : GO groundé + low/med + sous plafond -> `agent_auto` (provisoire) ; sinon humain (HITL). *Traces :* AD4. **Fait** (`test_autonomy`).
+- **S13.2** **VETO code** (hard flags + plafond) + **kill-switch** (`AUTONOMY_ENABLED`, OFF par défaut) + audit + override humain. *Traces :* AD4. **Fait.**
+- **S13.3** Le concern du modèle (couche advisory) n'est consulté **que pour un GO** et route l'autonomie ; le verdict des faits reste déterministe (équivalence tient). *Traces :* AD4, AD5. **Fait.**
+
 ## Réutilisation de #2/#3/#4 (copier-maintenant, extraire-au-3e-consommateur)
 Le pattern d'adaptateur LiteLLM, le traceur no-op Langfuse, `ClockPort`, la frontière de contenu non
 fiable, le harnais éval-offline + ports-scriptés, et le pattern d'équivalence graphe == référence-sans-

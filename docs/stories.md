@@ -88,6 +88,21 @@ tier**, built only after MVP-core + MVP-live are green, solely to produce the co
 - **S10.3** **Containment + reversibility**: `concern_level` **never changes `verdict`** (containment test); flag **OFF -> a documented parked error** (never a silent empty). *Traces:* NFR6, AD14.
 - **S10.4** **Advisory eval**: faithfulness of `concern_level` to cited evidence, inter-run consistency, agreement with a human label; produce the **comparative finding** (does bounded model judgement add value over the rules, AI-Act cost included?). *Traces:* PRD §9, §12.
 
+## E11 - Institution credit policy as configurable code (built)
+- **S11.1** **`CreditPolicy` + `data/credit_policy.json`** (min age, excluded NAF, exposure ceiling, auto-allowed concerns) + `PolicyPort` loader. *Traces:* AD4. **Done.**
+- **S11.2** `decide` vetoes **excluded sectors** (`Counterparty.naf`) -> `NO_GO policy:excluded_sector`; uses the policy min age (was hardcoded). *Traces:* AD6-like (policy veto). **Done** (`test_policy`).
+- **S11.3** `route` uses the policy **exposure ceiling + auto-allowed concerns** (was env/hardcoded). *Traces:* AD4. **Done.**
+
+## E12 - Real public guidelines, cited (built)
+- **S12.1** Archive the real **EBA/GL/2020/06** PDF in **shared-infra R2** + `scripts/ingest_guidelines.py` -> committed chunk corpus. *Traces:* PRD §1b. **Done.**
+- **S12.2** `GuidelinePort` + **light lexical retriever** over the real EBA text (deterministic, offline). *Traces:* PRD §1b. **Done** (`test_guidelines`).
+- **S12.3** Attach cited passages to every assessment; the LLM draft **cites** them; **cited-only** (verdict/concern/route unchanged). True embedding RAG deferred to #10. *Traces:* PRD §1b. **Done.**
+
+## E13 - Graded-autonomy agent (authority v2, built)
+- **S13.1** `rules.route()` + `AgentDecider` + `AgentOutcome`: grounded GO + low/med + under ceiling -> `agent_auto` (provisional); else human (HITL). *Traces:* AD4. **Done** (`test_autonomy`).
+- **S13.2** **Code VETO** (hard flags + ceiling) + **kill-switch** (`AUTONOMY_ENABLED`, OFF by default) + audit + human override. *Traces:* AD4. **Done.**
+- **S13.3** The model's concern (from the advisory layer) is consulted **only for a GO** and routes autonomy; the facts verdict stays deterministic (equivalence holds). *Traces:* AD4, AD5. **Done.**
+
 ## Reuse from #2/#3/#4 (copy-now, extract-at-third-consumer)
 LiteLLM adapter pattern, Langfuse no-op tracer, `ClockPort`, the untrusted-content boundary, the
 offline-eval + scripted-port harness, and the graph == no-LLM-reference equivalence pattern are reused

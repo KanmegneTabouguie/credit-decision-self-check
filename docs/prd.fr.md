@@ -26,6 +26,34 @@ sert de référence et le verdict de l'agent doit lui être **égal** (preuve d'
 > La sortie consultative ne devient jamais le verdict ; elle alimente l'humain. Design de référence :
 > l'ADR frontière d'autorité de l'architecture.
 
+## 1b. Actualisation v2 (fait autorité ; remplace le cadrage v1 ci-dessus en cas de divergence)
+
+Le build a dépassé le cadrage v1 « consultatif non contraignant ». Design actuel, faisant autorité :
+
+- **Agent à autonomie graduée (authority v2, archi AD4).** Le jugement de risque du modèle (`concern`
+  low/med/high) **route désormais l'autonomie**, il n'est plus purement consultatif. Sur un **GO**
+  groundé sous le plafond d'exposition avec un concern **low/medium**, l'agent **agit seul** (sortie
+  **provisoire, réversible, auditée**). Concern **high**, **au-dessus du plafond**, **NO_GO**,
+  **ABSTAIN**, ou le **kill-switch** (autonomie OFF, le défaut) -> **approbation humaine** (HITL). Le
+  **code garde le VETO** : hard flags + plafond politique jamais contournables par le modèle ; le
+  verdict des faits égale toujours le pipeline sans LLM (équivalence). Contrat : `AgentOutcome { route:
+  agent_auto | human_approval, provisional, concern_level, reason, exposure, exposure_ceiling }`.
+  **Override** humain + **audit** complet toujours disponibles.
+- **Politique de crédit de l'établissement en config (data/credit_policy.json).** Les seuils durs ne
+  sont plus des nombres magiques : `min_age_months`, `excluded_naf_prefixes` (secteurs non financés ->
+  `NO_GO policy:excluded_sector`), `exposure_ceiling_eur`, `auto_allowed_concerns`. `decide` et le
+  `route` d'autonomie la consultent comme **VETO**. `Counterparty.naf` est capturé pour l'exclusion.
+- **Vraies guidelines publiques, citées (EBA/GL/2020/06).** Les Guidelines EBA officielles sur l'octroi
+  et le suivi des prêts sont archivées dans **R2 shared-infra** (`credit-decision-self-check/guidelines/`)
+  ; `scripts/ingest_guidelines.py` extrait un corpus de chunks ciblés (commité). Un **retriever lexical
+  léger** attache les vrais passages pertinents à chaque évaluation et le LLM les **cite**. **Cité
+  uniquement** : les guidelines ne changent jamais le verdict / concern / route (le vrai RAG par
+  embeddings = #10).
+- **Posture AI Act en v2.** Toujours haut risque, toujours défendable : l'autonomie est **provisoire +
+  réversible + plafonnée**, les cas à risque gardent l'**oversight humain (HITL)**, tout est **audité**
+  et **surchargeable**, et le modèle ne **contourne jamais** le veto code. Le kill-switch rend
+  l'autonomie réversible (flag OFF -> tout humain).
+
 ## 2. Objectifs et non-objectifs
 **Objectifs**
 - Transformer une contrepartie TPE-PME + exposition en une pré-évaluation **groundée et citée**

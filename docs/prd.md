@@ -24,6 +24,33 @@ as the reference and the agent's verdict must **equal** it (equivalence proof, a
 > converts to the verdict; it feeds the human. Authoritative design: the architecture authority-boundary
 > ADR.
 
+## 1b. Design update v2 (authoritative; supersedes the v1 framing above where they differ)
+
+The build evolved beyond the v1 "non-binding advisory" framing. The current, authoritative design:
+
+- **Graded-autonomy agent (authority v2, architecture AD4).** The model's risk judgement (`concern`
+  low/med/high) now **routes autonomy**, it does not stay purely advisory. On a grounded **GO** under
+  the exposure ceiling with a **low/medium** concern, the agent **acts on its own** (a **provisional,
+  reversible, audited** outcome). **High** concern, **over-ceiling**, **NO_GO**, **ABSTAIN**, or the
+  **kill-switch** (autonomy OFF, the default) -> **human approval** (HITL). The **code keeps the VETO**:
+  hard flags + the policy exposure ceiling can never be overridden by the model; the facts verdict
+  still equals the no-LLM pipeline (equivalence). Contract: `AgentOutcome { route: agent_auto |
+  human_approval, provisional, concern_level, reason, exposure, exposure_ceiling }`. Human **override**
+  + full **audit** always available.
+- **Institution credit policy as configurable code (data/credit_policy.json).** The hard thresholds
+  are no longer magic numbers: `min_age_months`, `excluded_naf_prefixes` (sectors not financed ->
+  `NO_GO policy:excluded_sector`), `exposure_ceiling_eur`, `auto_allowed_concerns`. `decide` and the
+  autonomy `route` consult it as a **VETO**. `Counterparty.naf` is captured for the exclusion check.
+- **Real public guidelines, cited (EBA/GL/2020/06).** The official EBA Guidelines on loan origination
+  and monitoring are archived in **shared-infra R2** (`credit-decision-self-check/guidelines/`);
+  `scripts/ingest_guidelines.py` extracts a focused chunk corpus (committed). A **light lexical
+  retriever** attaches the relevant real passages to every assessment and the LLM **cites** them.
+  **Cited only**: guidelines never change the verdict / concern / route (true embedding RAG = #10).
+- **AI-Act posture under v2.** Still high-risk, still defensible: autonomy is **provisional + reversible
+  + exposure-capped**, high-risk cases keep **human oversight (HITL)**, everything is **audited** and
+  **overridable**, and the model **never** overrides the code veto. The kill-switch makes autonomy
+  reversible (flag OFF -> all human).
+
 ## 2. Goals and non-goals
 **Goals**
 - Turn an SME counterparty + exposure into a **grounded, cited** `GO/NO-GO/ABSTAIN` pre-assessment, or

@@ -289,3 +289,46 @@ src/credit_decision_self_check/
 parked-error Null Object = AD4/AD14 · `ScreeningPort` = AD10 · HTTP adapters + fixtures = AD9 ·
 untrusted-text handling in `draft/critique` prompts = AD8 · `AuditPort` fail-closed = AD13 · Langfuse
 spans per round = AD12.
+
+## 10. Update: authority v2, policy and guidelines (supersedes v1 where they differ)
+
+### New domain + application components
+- `CreditPolicy` (domain): `min_age_months`, `excluded_naf_prefixes`, `exposure_ceiling_eur`,
+  `auto_allowed_concerns`. Loaded from `data/credit_policy.json` via `infrastructure/policy.py`.
+- `Counterparty.naf` added (sector), captured by the registry adapter for the policy exclusion check.
+- `rules.decide(cp, factors, now, policy=DEFAULT_POLICY)`: adds the **policy veto** (excluded NAF ->
+  `NO_GO policy:excluded_sector`) and uses `policy.min_age_months` (was a constant).
+- `rules.route(verdict, concern, exposure, exposure_ceiling, autonomy_enabled, allowed_concerns)
+  -> RouteResult{route, reason}`: the **graded-autonomy** rule. Order = code veto (autonomy off /
+  verdict != GO / over-ceiling), then the model's judgement (concern in allowed -> `agent_auto`, else
+  human). Pure; unit-tested in `test_autonomy`.
+- `AgentOutcome` (domain): `{assessment, concern_level, route: agent_auto|human_approval, provisional,
+  reason, exposure, exposure_ceiling}`.
+- `AgentDecider` (application): `assess` (code verdict) -> consult the advisory **concern only for a
+  GO** -> `route` -> `AgentOutcome` + audit. Holds the `CreditPolicy` (ceiling + allowed concerns).
+- `GuidelinePort` + `FileGuidelineRetriever` (infra): light lexical top-k over committed EBA chunks;
+  `engine.retrieve_guidelines` attaches them to the assessment; the LLM draft cites them. Cited only.
+- `AdvisorPort` + `AdvisoryLayer` + `LiteLLMAdvisor`: the non-binding soft-signal judgement (OFF by
+  default; `AdvisoryParkedError` when queried disabled). Its `concern_level` is what `AgentDecider`
+  consults to route autonomy.
+
+### Sequence (authority v2)
+`AgentDecider.decide(req)` -> `assessor.assess` (deterministic verdict, cited guidelines attached) ->
+if `GO` and autonomy on: `advisory.assess -> concern` (LlmError -> concern None -> human) ->
+`route(verdict, concern, exposure, policy.ceiling, enabled, policy.allowed)` -> `AgentOutcome` -> audit.
+
+### Pattern additions
+Specification/config object (`CreditPolicy` as externalised rules) · Strategy (`GuidelinePort`:
+file-corpus now, pgvector in #10) · the route rule as a pure decision table (code veto first, model
+judgement second) · kill-switch + feature-gate (reversibility) for autonomy and the advisory layer.
+
+### Module layout additions
+`application/`: `agent.py` (`AgentDecider`), `advisory.py` (`AdvisoryLayer`), `engine.py`
+(`retrieve_guidelines`). `infrastructure/`: `policy.py`, `guidelines.py`, `litellm_advisor.py`,
+`registry_http.py`/`bodacc_http.py`/`gleif_http.py`/`screening.py`/`httpclient.py` (live ports).
+`data/`: `credit_policy.json`, `guidelines/eba-gl-2020-06.chunks.json`. `scripts/ingest_guidelines.py`.
+
+### Traceability (v2)
+`CreditPolicy`/`decide`/`route` veto + `AgentDecider`/`AgentOutcome` = **AD4** (authority v2) ·
+guidelines retrieval cited-only = PRD §1b · kill-switch/feature-gate = AD14 · facts verdict ==
+no-LLM pipeline still holds (AD3/AD5, equivalence).
