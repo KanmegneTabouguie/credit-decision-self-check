@@ -84,3 +84,19 @@ REGISTRY: list[Prompt] = [
     ADVISOR_PROPOSE_SYSTEM,
     ADVISOR_CRITIQUE_SYSTEM,
 ]
+
+
+def langfuse_payloads() -> list[dict[str, object]]:
+    """Payloads to mirror the registry into Langfuse Prompt Management (Git stays the source of truth;
+    makes the prompts visible / A-B-able in Langfuse, versioned, carrying the Git identity)."""
+    return [
+        {
+            "name": prompt.name,
+            "prompt": prompt.text,
+            "labels": ["production", "git"],
+            "type": "text",
+            "config": {"git_version": prompt.version, "git_hash": prompt.hash},
+            "commit_message": f"sync from Git v{prompt.version} #{prompt.hash}",
+        }
+        for prompt in REGISTRY
+    ]

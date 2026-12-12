@@ -5,7 +5,12 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
-from credit_decision_self_check.prompts import DRAFT_SYSTEM, REGISTRY, Prompt
+from credit_decision_self_check.prompts import (
+    DRAFT_SYSTEM,
+    REGISTRY,
+    Prompt,
+    langfuse_payloads,
+)
 
 
 def test_every_prompt_has_name_version_and_stable_hash() -> None:
@@ -22,6 +27,17 @@ def test_identity_shape() -> None:
     assert ident["prompt_name"] == "credit.draft.system"
     assert ident["prompt_version"] == "1"
     assert ident["prompt_hash"] == DRAFT_SYSTEM.hash
+
+
+def test_langfuse_payloads_mirror_the_registry() -> None:
+    payloads = langfuse_payloads()
+    assert len(payloads) == len(REGISTRY)
+    names = {p["name"] for p in payloads}
+    assert "credit.draft.system" in names
+    for payload in payloads:
+        assert payload["prompt"]
+        assert payload["type"] == "text"
+        assert "git_hash" in payload["config"]  # type: ignore[operator]
 
 
 def test_hash_changes_with_text() -> None:
