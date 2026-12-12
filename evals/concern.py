@@ -75,7 +75,7 @@ def run_concern_eval(assessor: Assessor, advisor: AdvisorPort) -> ConcernReport:
 
 
 def sync_and_run_langfuse() -> None:
-    """Opt-in/online: sync the dataset to #5 Langfuse and run a real experiment (traces + scores)."""
+    """Opt-in/online: sync the dataset to #5 Langfuse and run a real experiment (traces+scores)."""
     import os
 
     from langfuse import get_client
@@ -128,7 +128,7 @@ def sync_and_run_langfuse() -> None:
         evaluators=[concern_evaluator],
     )
     client.flush()
-    print(f"experiment 'concern-baseline' run on dataset '{DATASET_NAME}' ({len(dataset.items)} items)")
+    print(f"experiment 'concern-baseline' run on '{DATASET_NAME}' ({len(dataset.items)} items)")
 
 
 def main() -> None:
