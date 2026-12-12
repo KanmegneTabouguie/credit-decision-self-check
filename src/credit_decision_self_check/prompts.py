@@ -87,7 +87,7 @@ REGISTRY: list[Prompt] = [
 
 
 def langfuse_payloads() -> list[dict[str, object]]:
-    """Payloads to mirror the registry into Langfuse Prompt Management (Git stays the source of truth;
+    """Payloads to mirror the registry into Langfuse Prompt Management (Git stays master;
     makes the prompts visible / A-B-able in Langfuse, versioned, carrying the Git identity)."""
     return [
         {
