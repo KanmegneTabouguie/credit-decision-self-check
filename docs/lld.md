@@ -306,8 +306,10 @@ spans per round = AD12.
   reason, exposure, exposure_ceiling}`.
 - `AgentDecider` (application): `assess` (code verdict) -> consult the advisory **concern only for a
   GO** -> `route` -> `AgentOutcome` + audit. Holds the `CreditPolicy` (ceiling + allowed concerns).
-- `GuidelinePort` + `FileGuidelineRetriever` (infra): light lexical top-k over committed EBA chunks;
-  `engine.retrieve_guidelines` attaches them to the assessment; the LLM draft cites them. Cited only.
+- `GuidelinePort` + `LangChainPgVectorGuidelines` (infra): semantic top-k over a real pgvector store
+  (LangChain `PGVector`, embeddings via the LiteLLM gateway), behind the port so the core never imports
+  LangChain (AD17); `engine.retrieve_guidelines` attaches them to the assessment; the LLM draft cites
+  them. Cited only. Offline/CI has no `DATABASE_URL`, so guidelines are disabled (nothing cited).
 - `AdvisorPort` + `AdvisoryLayer` + `LiteLLMAdvisor`: the non-binding soft-signal judgement (OFF by
   default; `AdvisoryParkedError` when queried disabled). Its `concern_level` is what `AgentDecider`
   consults to route autonomy.
@@ -324,9 +326,10 @@ judgement second) · kill-switch + feature-gate (reversibility) for autonomy and
 
 ### Module layout additions
 `application/`: `agent.py` (`AgentDecider`), `advisory.py` (`AdvisoryLayer`), `engine.py`
-(`retrieve_guidelines`). `infrastructure/`: `policy.py`, `guidelines.py`, `litellm_advisor.py`,
+(`retrieve_guidelines`). `infrastructure/`: `policy.py`, `langchain_guidelines.py` (pgvector RAG),
+`litellm_advisor.py`,
 `registry_http.py`/`bodacc_http.py`/`gleif_http.py`/`screening.py`/`httpclient.py` (live ports).
-`data/`: `credit_policy.json`, `guidelines/eba-gl-2020-06.chunks.json`. `scripts/ingest_guidelines.py`.
+`data/`: `credit_policy.json` (EBA corpus lives in pgvector). `scripts/ingest_guidelines.py`.
 
 ### Traceability (v2)
 `CreditPolicy`/`decide`/`route` veto + `AgentDecider`/`AgentOutcome` = **AD4** (authority v2) ·

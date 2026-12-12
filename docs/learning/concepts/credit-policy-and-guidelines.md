@@ -31,20 +31,26 @@ governs the verdict and the autonomy routing.
 The soft, narrative guidance (EBA/GL/2020/06 on loan origination and monitoring) is handled as
 *transparency*, never as authority:
 
-- **Source of truth** is the PDF in shared-infra Cloudflare R2. `scripts/ingest_guidelines.py` pulls
-  it, slides a 700-char window over the normalised text, keeps only credit-relevant passages
-  (keyword-filtered: "creditworthiness", "micro and small enterprises", "borrower", ...), dedupes, and
-  commits up to 40 chunks to `data/guidelines/eba-gl-2020-06.chunks.json`.
-- **Runtime + CI need neither R2 nor the PDF**: the committed JSON is the corpus.
-  `infrastructure/guidelines.py::FileGuidelineRetriever` does deterministic lexical top-k (word
-  overlap, no embeddings) and returns only snippets that actually overlap the query.
-- **Cited-only**: `test_guidelines.py::test_assessment_cites_guidelines_without_changing_verdict`
-  proves the verdict stays `GO` whether or not snippets are attached. The draft prompt
-  (`litellm_llm.py::_guidelines_block`) asks the model to cite a given guideline, never to derive a
-  verdict from it.
+- **Source of truth** are the PDFs in shared-infra Cloudflare R2 (EBA/GL/2020/06 loan origination +
+  EBA/GL/2016/07 definition of default). `scripts/ingest_guidelines.py` pulls each, loads it with
+  LangChain `PyPDFLoader`, splits it with `RecursiveCharacterTextSplitter`, keeps only credit-relevant
+  passages (keyword-filtered per doc), embeds them through the LiteLLM gateway and upserts them into a
+  **pgvector** store (`langchain-postgres` PGVector, collection `eba_guidelines`) on the shared-infra
+  Postgres. Stable sha256 ids make re-runs idempotent; embedding is batched + throttled because the
+  shared Azure embedding tier is rate-limited.
+- **Runtime** does a real semantic top-k:
+  `infrastructure/langchain_guidelines.py::LangChainPgVectorGuidelines.retrieve` embeds the query and
+  runs a pgvector cosine search, returning cited snippets. **CI/offline** sets no `DATABASE_URL`, so
+  guidelines are disabled and nothing is cited (`test_no_retriever_means_no_citations`); the live RAG
+  is an opt-in `online` test against the real store.
+- **Cited-only**: the online test asserts the verdict stays `GO` whether or not snippets are attached.
+  The draft prompt (`litellm_llm.py::_guidelines_block`) asks the model to cite a given guideline,
+  never to derive a verdict from it.
 
-Why lexical, not embeddings: that is deliberate. True embedding/pgvector retrieval + Recall@K eval is
-project #10's competency; #5 stays light on purpose (the file's own docstring says so).
+Why a real vector DB (and LangChain): this is the one place LangChain earns its keep per the framework
+rubric (its loaders/splitters/vector stores shine for RAG), kept behind `GuidelinePort` so the core
+never imports it. The earlier build was committed-JSON + lexical top-k; AD17 supersedes it with
+pgvector once the corpus grew past one document and semantic recall mattered.
 
 ## The institution-grade framing
 
@@ -55,6 +61,7 @@ never load-bearing.
 
 ## Where to look
 `data/credit_policy.json`, `infrastructure/policy.py`, `domain/rules.py` (`decide`, `route`),
-`scripts/ingest_guidelines.py`, `data/guidelines/eba-gl-2020-06.chunks.json`,
-`infrastructure/guidelines.py`, `application/engine.py` (`GUIDELINE_QUERY`, `retrieve_guidelines`),
-`tests/test_policy.py`, `tests/test_guidelines.py`. Decisions: AD6, AD7, AD9.
+`scripts/ingest_guidelines.py`, `infrastructure/langchain_guidelines.py`
+(`LangChainPgVectorGuidelines`), `app.py::_build_guidelines`, `application/engine.py`
+(`GUIDELINE_QUERY`, `retrieve_guidelines`), `tests/test_policy.py`, `tests/test_guidelines.py`.
+Decisions: AD6, AD7, AD9, AD17 (pgvector/LangChain RAG).

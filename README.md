@@ -53,17 +53,17 @@ uv run --extra ui streamlit run streamlit_app.py   # the UI (optional)
 
 ## Layout (hexagonal)
 ```
-data/            counterparties.json (offline gate) · credit_policy.json (policy veto) · guidelines/ (EBA chunks)
+data/            counterparties.json (offline gate) · credit_policy.json (policy veto)
 src/credit_decision_self_check/
   domain/        models · rules (decide / route / hard-flag / age / freshness / grounded)
   application/   ports · DeterministicAssessor · engine · advisory · agent (graded) · autonomous (full)
   infrastructure/ fixtures + live HTTP ports (registry/bodacc/gleif) · LangGraph graph · LiteLLM adapters
-                 · guidelines · policy · langfuse spans · audit · settings
+                 · langchain_guidelines (pgvector RAG, behind GuidelinePort) · policy · langfuse · audit
   prompts.py     versioned prompt registry (name/version/hash, identity on every call)
   app.py         composition root (assess · decide · decide_autonomous + kill-switch)
 evals/           golden datasets (scenarios/autonomy/concern .yaml) + scorers + runner + Langfuse concern eval
 bench/           measure_tokens.py + TOKENS.md (FinOps)
-scripts/         ingest_guidelines.py (R2 PDF -> chunks) · sync_prompts.py (registry -> Langfuse mirror)
+scripts/         ingest_guidelines.py (R2 PDFs -> pgvector via LangChain) · sync_prompts.py (-> Langfuse mirror)
 ```
 
 ## Docs

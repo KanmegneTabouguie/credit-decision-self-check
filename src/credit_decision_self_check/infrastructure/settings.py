@@ -27,6 +27,9 @@ class Settings:
     autonomy_enabled: bool
     # kill-switch for the fully-autonomous agent (model decides); OFF default
     agent_autonomous: bool
+    # live guideline RAG (pgvector). Empty -> guidelines disabled (offline gate cites nothing).
+    database_url: str
+    embed_model: str
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -45,6 +48,8 @@ class Settings:
             screen_entity_url=os.getenv("SCREEN_ENTITY_URL", ""),
             autonomy_enabled=_flag("AUTONOMY_ENABLED"),
             agent_autonomous=_flag("AGENT_AUTONOMOUS"),
+            database_url=os.getenv("DATABASE_URL", ""),
+            embed_model=os.getenv("EMBED_MODEL", "embed"),
         )
 
     @property

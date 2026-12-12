@@ -10,7 +10,7 @@ from .application.advisory import AdvisoryLayer
 from .application.agent import AgentDecider
 from .application.autonomous import AutonomousCreditAgent
 from .application.deterministic import DeterministicAssessor
-from .application.ports import InsolvencyPort, RegistryPort, ScreeningPort
+from .application.ports import GuidelinePort, InsolvencyPort, RegistryPort, ScreeningPort
 from .domain.models import (
     AdvisoryOpinion,
     AgentOutcome,
@@ -28,7 +28,6 @@ from .infrastructure.fixtures import (
     load_fixture_data,
 )
 from .infrastructure.graph import LangGraphReflexion
-from .infrastructure.guidelines import FileGuidelineRetriever
 from .infrastructure.langfuse_trace import build_tracer
 from .infrastructure.litellm_advisor import LiteLLMAdvisor
 from .infrastructure.litellm_agent import LiteLLMAgentLlm
@@ -41,7 +40,22 @@ from .infrastructure.settings import Settings
 _DATA = Path(__file__).resolve().parents[2] / "data"
 DATA_PATH = _DATA / "counterparties.json"
 POLICY_PATH = _DATA / "credit_policy.json"
-GUIDELINES_PATH = _DATA / "guidelines" / "eba-gl-2020-06.chunks.json"
+
+
+def _build_guidelines(settings: Settings) -> GuidelinePort | None:
+    """Live guideline RAG over pgvector (LangChain), only when a database + gateway are configured.
+    Offline/CI has no DATABASE_URL, so guidelines are disabled and nothing is cited (cited-only
+    never changes the verdict). The LangChain import is lazy so the offline path never needs it."""
+    if not (settings.database_url and settings.has_litellm):
+        return None
+    from .infrastructure.langchain_guidelines import LangChainPgVectorGuidelines
+
+    return LangChainPgVectorGuidelines(
+        database_url=settings.database_url,
+        embed_model=settings.embed_model,
+        base_url=settings.litellm_base_url,
+        api_key=settings.litellm_api_key,
+    )
 
 
 def _build_ports(
@@ -65,7 +79,7 @@ def build_assessor(settings: Settings | None = None) -> DeterministicAssessor | 
     settings = settings or Settings.from_env()
     clock = SystemClock()
     policy = load_credit_policy(POLICY_PATH)
-    guidelines = FileGuidelineRetriever(GUIDELINES_PATH) if GUIDELINES_PATH.exists() else None
+    guidelines = _build_guidelines(settings)
     registry, insolvency, screening = _build_ports(settings, clock)
 
     if not settings.has_litellm:

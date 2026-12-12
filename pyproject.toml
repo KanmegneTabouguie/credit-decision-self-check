@@ -18,6 +18,19 @@ dependencies = [
 [project.optional-dependencies]
 ui = ["streamlit"]
 trace = ["langfuse"]
+# Live guideline RAG over a real pgvector store (shared-infra Postgres), via LangChain - the one
+# place LangChain earns its keep per our framework rubric (loaders/splitters/vector stores shine for
+# RAG). Behind GuidelinePort, so the core never imports it. Not needed offline: the deterministic gate
+# runs with guidelines disabled (cited-only never changes the verdict).
+rag = [
+    "langchain-postgres>=0.0.12",
+    "langchain-openai>=0.2",
+    "langchain-community>=0.3",
+    "langchain-text-splitters>=0.3",
+    "psycopg[binary]>=3.1",
+    "pypdf>=4",
+    "boto3>=1.34",
+]
 
 [dependency-groups]
 dev = [
@@ -42,7 +55,7 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 
 [tool.ruff.lint.per-file-ignores]
 "bench/*" = ["E402"]  # sys.path shim before imports so the script runs standalone
-"scripts/*" = ["E402"]  # same: sys.path shim before importing the package
+"scripts/*" = ["E402", "E501"]  # standalone scripts: sys.path shim + long R2 keys / docstrings
 
 [tool.mypy]
 python_version = "3.12"
@@ -51,7 +64,10 @@ mypy_path = "src"
 packages = ["credit_decision_self_check"]
 
 [[tool.mypy.overrides]]
-module = ["yaml", "langgraph.*", "litellm", "litellm.*", "langfuse", "langfuse.*", "certifi"]
+module = [
+    "yaml", "langgraph.*", "litellm", "litellm.*", "langfuse", "langfuse.*", "certifi",
+    "langchain_openai", "langchain_postgres", "langchain_core.*",
+]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
