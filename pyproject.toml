@@ -38,6 +38,9 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
 
+[tool.ruff.lint.per-file-ignores]
+"bench/*" = ["E402"]  # sys.path shim before imports so the script runs standalone
+
 [tool.mypy]
 python_version = "3.12"
 strict = true
