@@ -488,6 +488,7 @@ name = "credit-decision-self-check"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "certifi" },
     { name = "langgraph" },
     { name = "litellm" },
     { name = "pydantic" },
@@ -513,6 +514,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "certifi", specifier = ">=2024" },
     { name = "langfuse", marker = "extra == 'trace'" },
     { name = "langgraph", specifier = ">=0.2" },
     { name = "litellm", specifier = ">=1.0" },

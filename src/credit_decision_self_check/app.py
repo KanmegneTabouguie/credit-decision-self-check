@@ -7,8 +7,10 @@ from __future__ import annotations
 from pathlib import Path
 
 from .application.deterministic import DeterministicAssessor
+from .application.ports import InsolvencyPort, RegistryPort, ScreeningPort
 from .domain.models import Assessment, AssessmentRequest
 from .infrastructure.audit import InMemoryAudit
+from .infrastructure.bodacc_http import HttpInsolvency
 from .infrastructure.clock import SystemClock
 from .infrastructure.fixtures import (
     FixtureInsolvency,
@@ -19,18 +21,34 @@ from .infrastructure.fixtures import (
 from .infrastructure.graph import LangGraphReflexion
 from .infrastructure.langfuse_trace import build_tracer
 from .infrastructure.litellm_llm import LiteLLMLlm
+from .infrastructure.registry_http import HttpRegistry
+from .infrastructure.screening import StubScreening
 from .infrastructure.settings import Settings
 
 DATA_PATH = Path(__file__).resolve().parents[2] / "data" / "counterparties.json"
 
 
+def _build_ports(
+    settings: Settings, clock: SystemClock
+) -> tuple[RegistryPort, InsolvencyPort, ScreeningPort]:
+    """Live open-data ports when CREDIT_LIVE is set (Recherche d'entreprises / BODACC / GLEIF).
+
+    Sanctions screening is a stub until #1 yente is wired, so a live GO requires that screen; else
+    fixtures (the offline gate)."""
+    if settings.credit_live:
+        return HttpRegistry(clock), HttpInsolvency(clock), StubScreening(clock)
+    data = load_fixture_data(DATA_PATH)
+    return (
+        FixtureRegistry(data, clock),
+        FixtureInsolvency(data, clock),
+        FixtureScreening(data, clock),
+    )
+
+
 def build_assessor(settings: Settings | None = None) -> DeterministicAssessor | LangGraphReflexion:
     settings = settings or Settings.from_env()
-    data = load_fixture_data(DATA_PATH)
     clock = SystemClock()
-    registry = FixtureRegistry(data, clock)
-    insolvency = FixtureInsolvency(data, clock)
-    screening = FixtureScreening(data, clock)
+    registry, insolvency, screening = _build_ports(settings, clock)
 
     if not settings.has_litellm:
         return DeterministicAssessor(registry, insolvency, screening, clock)

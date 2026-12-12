@@ -22,6 +22,8 @@ class Settings:
     reflexion_max_rounds: int
     reflexion_token_cap: int
     advisory_enabled: bool
+    credit_live: bool
+    screen_entity_url: str
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -36,6 +38,8 @@ class Settings:
             reflexion_max_rounds=int(os.getenv("REFLEXION_MAX_ROUNDS", "2")),
             reflexion_token_cap=int(os.getenv("REFLEXION_TOKEN_CAP", "6000")),
             advisory_enabled=_flag("ADVISORY_ENABLED"),
+            credit_live=_flag("CREDIT_LIVE"),
+            screen_entity_url=os.getenv("SCREEN_ENTITY_URL", ""),
         )
 
     @property
