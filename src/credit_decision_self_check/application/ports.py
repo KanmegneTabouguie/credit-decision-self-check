@@ -7,7 +7,9 @@ from __future__ import annotations
 
 from contextlib import AbstractContextManager
 from datetime import datetime
-from typing import Protocol
+from typing import Any, Protocol
+
+from pydantic import BaseModel
 
 from ..domain.models import (
     AdvisoryCritique,
@@ -84,6 +86,25 @@ class TracePort(Protocol):
     def span(self, name: str) -> AbstractContextManager[None]: ...
 
     def flush(self) -> None: ...
+
+
+class ToolCall(BaseModel):
+    """A skill the autonomous agent chose to invoke this turn."""
+
+    model_config = {"frozen": True}
+
+    id: str = ""
+    name: str
+    arguments: dict[str, Any] = {}
+
+
+class AgentLlmPort(Protocol):
+    """The autonomous agent's model: given the conversation + the tool catalog, it chooses the next
+    tool calls (gathering skills, or submit_decision to finalise). It can loop."""
+
+    def step(
+        self, messages: list[dict[str, str]], tools: list[dict[str, Any]]
+    ) -> list[ToolCall]: ...
 
 
 class AuditPort(Protocol):

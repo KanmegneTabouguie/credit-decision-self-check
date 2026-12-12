@@ -182,6 +182,20 @@ class HumanDecision(BaseModel):
     note: str | None = None
 
 
+class AutonomousOutcome(BaseModel):
+    """Result of the fully-autonomous agent: the MODEL decides the verdict. The deterministic engine
+    runs in shadow (divergence, not override); only the sanctions legal floor can override a GO."""
+
+    model_config = {"frozen": True}
+
+    assessment: Assessment  # the final, returned assessment (after the sanctions floor)
+    model_verdict: Verdict  # what the model decided (before the floor)
+    shadow_verdict: Verdict  # what the deterministic rules would have said
+    diverged: bool  # model_verdict != shadow_verdict (the honest finding)
+    sanctions_floor_applied: bool  # a GO on a sanctions hit was overridden to NO_GO (legal)
+    steps: int
+
+
 class AgentOutcome(BaseModel):
     """The agent's graded-autonomy outcome (authority v2): the model routes, the code keeps veto."""
 

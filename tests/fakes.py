@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import Any
 
+from credit_decision_self_check.application.autonomous import AutonomousCreditAgent
 from credit_decision_self_check.application.deterministic import DeterministicAssessor
-from credit_decision_self_check.application.ports import AuditPort, LlmError, TracePort
+from credit_decision_self_check.application.ports import AuditPort, LlmError, ToolCall, TracePort
 from credit_decision_self_check.domain.models import (
     AdvisoryCritique,
     AdvisoryOpinion,
@@ -90,6 +92,38 @@ class ScriptedAdvisor:
             self._index += 1
             return crit
         return AdvisoryCritique(satisfied=True)
+
+
+class ScriptedAgentLlm:
+    """A deterministic AgentLlmPort: replays a fixed sequence of tool-call batches, then stops."""
+
+    def __init__(self, steps: list[list[ToolCall]]) -> None:
+        self._steps = steps
+        self._index = 0
+
+    def step(self, messages: list[dict[str, str]], tools: list[dict[str, Any]]) -> list[ToolCall]:
+        if self._index < len(self._steps):
+            batch = self._steps[self._index]
+            self._index += 1
+            return batch
+        return []
+
+
+def build_autonomous(llm: ScriptedAgentLlm, max_steps: int = 6) -> AutonomousCreditAgent:
+    data = load_fixture_data(DATA_PATH)
+    registry = FixtureRegistry(data, EVAL_CLOCK)
+    insolvency = FixtureInsolvency(data, EVAL_CLOCK)
+    screening = FixtureScreening(data, EVAL_CLOCK)
+    return AutonomousCreditAgent(
+        registry=registry,
+        insolvency=insolvency,
+        screening=screening,
+        clock=EVAL_CLOCK,
+        llm=llm,
+        audit=InMemoryAudit(),
+        shadow=DeterministicAssessor(registry, insolvency, screening, EVAL_CLOCK),
+        max_steps=max_steps,
+    )
 
 
 def build_deterministic() -> DeterministicAssessor:
