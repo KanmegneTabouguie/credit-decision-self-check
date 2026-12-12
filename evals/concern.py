@@ -75,10 +75,11 @@ def run_concern_eval(assessor: Assessor, advisor: AdvisorPort) -> ConcernReport:
 
 
 def sync_and_run_langfuse() -> None:
-    """Opt-in/online: sync the dataset to #5 Langfuse and run the real LiteLLM advisor."""
+    """Opt-in/online: sync the dataset to #5 Langfuse and run a real experiment (traces + scores)."""
     import os
 
     from langfuse import get_client
+    from langfuse.experiment import Evaluation
 
     from credit_decision_self_check.infrastructure.litellm_advisor import LiteLLMAdvisor
 
@@ -89,21 +90,45 @@ def sync_and_run_langfuse() -> None:
         with contextlib.suppress(Exception):
             client.create_dataset_item(
                 dataset_name=DATASET_NAME,
+                id=item.id,  # stable id -> upsert, so re-running does not duplicate items
                 input={"query": item.query, "exposure": item.exposure},
                 expected_output={"concern": item.label_concern.value, "rationale": item.rationale},
             )
 
+    assessor = build_assessor()
     advisor = LiteLLMAdvisor(
         model=os.getenv("LITELLM_MODEL_TIER", "tier-premium"),
         base_url=os.getenv("LITELLM_BASE_URL", ""),
         api_key=os.getenv("LITELLM_API_KEY", ""),
     )
-    report = run_concern_eval(build_assessor(), advisor)
-    client.flush()
-    print(
-        f"concern agreement: {report.agreement_rate:.0%} over {report.total} items "
-        f"(dataset '{DATASET_NAME}' synced to the #5 Langfuse project)"
+    layer = AdvisoryLayer(advisor, enabled=True)
+
+    def task(*, item: Any, **_: Any) -> str:
+        exposure = item.input.get("exposure")
+        assessment = assessor.assess(
+            AssessmentRequest(query=item.input["query"], exposure_amount=exposure)
+        )
+        concern = layer.assess(assessment, exposure).concern_level
+        return concern.value if concern else "none"
+
+    def concern_evaluator(*, output: Any, expected_output: Any = None, **_: Any) -> Evaluation:
+        expected = (expected_output or {}).get("concern")
+        return Evaluation(
+            name="concern_agreement",
+            value=1.0 if output == expected else 0.0,
+            comment=f"predicted={output} expected={expected}",
+        )
+
+    dataset = client.get_dataset(DATASET_NAME)
+    client.run_experiment(
+        name="concern-advisor",
+        run_name="concern-baseline",
+        data=dataset.items,
+        task=task,
+        evaluators=[concern_evaluator],
     )
+    client.flush()
+    print(f"experiment 'concern-baseline' run on dataset '{DATASET_NAME}' ({len(dataset.items)} items)")
 
 
 def main() -> None:
