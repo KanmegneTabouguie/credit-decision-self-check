@@ -38,6 +38,10 @@ KB document = add a partition key + drop its PDF in R2, then materialise that pa
   refresh), so re-materialising converges instead of accumulating.
 
 ## What was built
+- The corpus grew from 2 to **seven guideline documents** via the pipeline (just partition keys + PDFs
+  in R2): EBA/GL 2020-06, 2016-07, 2018-06, 2025-01 (ESG), the EU AI Act, and two French sources (an
+  ACPR notice + the Banque de France cotation code). The chunker's keyword match is **accent-insensitive**
+  (`processing._fold`) so the French docs match accent-free keywords; English docs are unaffected.
 - `pipelines/kb_ingest/`: `documents.py` (the `DOCS` registry + partition keys), `processing.py`
   (pure parse/clean/chunk/filter/dedupe/content-id), `resources.py`
   (`R2Resource`/`GatewayEmbeddings`/`PgVectorStore` ConfigurableResources read from `.env`, plus

@@ -7,6 +7,7 @@ assets call these; the runtime retriever never does (it only reads pgvector).
 from __future__ import annotations
 
 import hashlib
+import unicodedata
 from typing import Any
 
 CHUNK_SIZE = 800
@@ -17,6 +18,11 @@ MIN_CHARS = 200
 def stable_id(source: str, text: str) -> str:
     """Content-addressed id so re-materialising a document upserts instead of duplicating."""
     return hashlib.sha256(f"{source}|{text}".encode()).hexdigest()[:16]
+
+
+def _fold(s: str) -> str:
+    """Lowercase + strip accents, so an accent-free keyword matches French text (credit -> credit)."""
+    return unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
 
 
 def pages_to_chunks(
@@ -35,7 +41,8 @@ def pages_to_chunks(
             window = clean[start : start + CHUNK_SIZE]
             if len(window) < MIN_CHARS:
                 continue
-            if not any(k in window.lower() for k in keywords):
+            folded = _fold(window)
+            if not any(_fold(k) in folded for k in keywords):
                 continue
             dedupe = window[:80].lower()
             if dedupe in seen:

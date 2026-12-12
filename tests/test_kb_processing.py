@@ -40,3 +40,10 @@ def test_ids_are_stable_and_content_addressed() -> None:
 
 def test_short_passages_are_dropped() -> None:
     assert pages_to_chunks([("borrower creditworthiness tiny", 0)], "s", _KEYWORDS) == []
+
+
+def test_accent_insensitive_keywords_match_french_text() -> None:
+    # accent-free keyword "credit"/"emprunteur" must match accented French ("crédit", "emprûnteur")
+    pages = [("Le crédit et la solvabilité de l'emprunteur " + "e" * 300, 0)]
+    chunks = pages_to_chunks(pages, "ACPR/test", ("credit", "emprunteur"))
+    assert chunks, "accent-free keyword should match accented French text"
