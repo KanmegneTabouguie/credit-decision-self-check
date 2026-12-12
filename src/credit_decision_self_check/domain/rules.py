@@ -13,7 +13,9 @@ from pydantic import BaseModel
 
 from .models import (
     Assessment,
+    AutonomyRoute,
     CompanyStatus,
+    ConcernLevel,
     Counterparty,
     Factor,
     FactorKey,
@@ -107,3 +109,35 @@ def decide(counterparty: Counterparty, factors: list[Factor], now: datetime) -> 
 def grounded(assessment: Assessment) -> bool:
     """Every factor must trace to a non-empty provenance source."""
     return all(f.provenance.source for f in assessment.factors)
+
+
+class RouteResult(BaseModel):
+    model_config = {"frozen": True}
+
+    route: AutonomyRoute
+    reason: str
+
+
+def route(
+    verdict: Verdict,
+    concern: ConcernLevel | None,
+    exposure: float | None,
+    exposure_ceiling: float,
+    autonomy_enabled: bool,
+) -> RouteResult:
+    """Graded-autonomy routing (authority v2). The model's `concern` routes, but the CODE keeps the
+    veto: only a grounded GO, under the exposure ceiling, with a low/medium model concern, lets the
+    agent act on its own. Everything else escalates to a human. Order: the veto, then the judgement.
+    """
+    if not autonomy_enabled:
+        return RouteResult(route=AutonomyRoute.human_approval, reason="autonomy_disabled")
+    if verdict is not Verdict.GO:
+        # NO_GO (hard flag) and ABSTAIN always go to a human (the agent cannot self-handle these).
+        return RouteResult(route=AutonomyRoute.human_approval, reason=f"verdict:{verdict.value}")
+    if exposure is not None and exposure > exposure_ceiling:
+        return RouteResult(route=AutonomyRoute.human_approval, reason="exposure_over_ceiling")
+    if concern is None:
+        return RouteResult(route=AutonomyRoute.human_approval, reason="no_risk_judgement")
+    if concern is ConcernLevel.high:
+        return RouteResult(route=AutonomyRoute.human_approval, reason="concern_high")
+    return RouteResult(route=AutonomyRoute.agent_auto, reason=f"auto:{concern.value}")

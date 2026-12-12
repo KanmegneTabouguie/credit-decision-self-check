@@ -13,6 +13,7 @@ from ..domain.models import (
     AdvisoryCritique,
     AdvisoryOpinion,
     Assessment,
+    AssessmentRequest,
     AuditRecord,
     Critique,
     Factor,
@@ -40,6 +41,12 @@ class ScreeningPort(Protocol):
 
 class ClockPort(Protocol):
     def now(self) -> datetime: ...
+
+
+class Assessor(Protocol):
+    """Either the no-LLM DeterministicAssessor or the LangGraph Reflexion agent."""
+
+    def assess(self, request: AssessmentRequest) -> Assessment: ...
 
 
 class LlmError(Exception):

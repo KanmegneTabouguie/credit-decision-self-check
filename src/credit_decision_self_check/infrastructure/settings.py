@@ -24,6 +24,8 @@ class Settings:
     advisory_enabled: bool
     credit_live: bool
     screen_entity_url: str
+    autonomy_enabled: bool
+    exposure_ceiling_eur: float
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -40,6 +42,8 @@ class Settings:
             advisory_enabled=_flag("ADVISORY_ENABLED"),
             credit_live=_flag("CREDIT_LIVE"),
             screen_entity_url=os.getenv("SCREEN_ENTITY_URL", ""),
+            autonomy_enabled=_flag("AUTONOMY_ENABLED"),
+            exposure_ceiling_eur=float(os.getenv("EXPOSURE_CEILING_EUR", "50000")),
         )
 
     @property

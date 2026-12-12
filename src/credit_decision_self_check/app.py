@@ -7,9 +7,10 @@ from __future__ import annotations
 from pathlib import Path
 
 from .application.advisory import AdvisoryLayer
+from .application.agent import AgentDecider
 from .application.deterministic import DeterministicAssessor
 from .application.ports import InsolvencyPort, RegistryPort, ScreeningPort
-from .domain.models import AdvisoryOpinion, Assessment, AssessmentRequest
+from .domain.models import AdvisoryOpinion, AgentOutcome, Assessment, AssessmentRequest
 from .infrastructure.audit import InMemoryAudit
 from .infrastructure.bodacc_http import HttpInsolvency
 from .infrastructure.clock import SystemClock
@@ -98,3 +99,30 @@ def assess_advisory(
     assessment: Assessment, exposure: float | None = None, settings: Settings | None = None
 ) -> AdvisoryOpinion:
     return build_advisory(settings).assess(assessment, exposure)
+
+
+def build_agent(settings: Settings | None = None) -> AgentDecider:
+    """The graded-autonomy agent. Autonomy is OFF by default (kill-switch); when ON, a grounded GO
+    under the exposure ceiling with a low/medium concern lets the agent act on its own."""
+    settings = settings or Settings.from_env()
+    advisor = LiteLLMAdvisor(
+        model=settings.litellm_model_tier,
+        base_url=settings.litellm_base_url,
+        api_key=settings.litellm_api_key,
+    )
+    # The concern is needed to route autonomy, so the advisory runs when autonomy is on.
+    advisory = AdvisoryLayer(advisor, enabled=settings.autonomy_enabled)
+    return AgentDecider(
+        assessor=build_assessor(settings),
+        advisory=advisory,
+        audit=InMemoryAudit(),
+        clock=SystemClock(),
+        autonomy_enabled=settings.autonomy_enabled,
+        exposure_ceiling=settings.exposure_ceiling_eur,
+    )
+
+
+def decide(
+    query: str, exposure: float | None = None, settings: Settings | None = None
+) -> AgentOutcome:
+    return build_agent(settings).decide(AssessmentRequest(query=query, exposure_amount=exposure))

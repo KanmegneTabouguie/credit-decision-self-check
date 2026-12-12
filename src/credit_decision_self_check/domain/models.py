@@ -48,6 +48,11 @@ class Decision(StrEnum):
     escalate = "escalate"
 
 
+class AutonomyRoute(StrEnum):
+    agent_auto = "agent_auto"  # agent acts on its own (provisional, reversible, audited)
+    human_approval = "human_approval"  # escalated: a human must approve before anything proceeds
+
+
 class Provenance(BaseModel):
     model_config = {"frozen": True}
 
@@ -150,6 +155,20 @@ class HumanDecision(BaseModel):
     analyst: str
     decided_at: datetime
     note: str | None = None
+
+
+class AgentOutcome(BaseModel):
+    """The agent's graded-autonomy outcome (authority v2): the model routes, the code keeps veto."""
+
+    model_config = {"frozen": True}
+
+    assessment: Assessment
+    concern_level: ConcernLevel | None  # the model's risk judgement (None when not computed)
+    route: AutonomyRoute
+    provisional: bool  # True only when the agent acted on its own (reversible, audited)
+    reason: str
+    exposure: float | None
+    exposure_ceiling: float
 
 
 class Critique(BaseModel):
