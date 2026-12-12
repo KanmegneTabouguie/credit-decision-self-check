@@ -27,6 +27,7 @@ dev = [
     "pyyaml>=6",
     "types-PyYAML>=6",
     "tiktoken>=0.7",
+    "pypdf>=5",
 ]
 
 [tool.hatch.build.targets.wheel]

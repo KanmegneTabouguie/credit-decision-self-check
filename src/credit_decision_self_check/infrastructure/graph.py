@@ -17,6 +17,7 @@ from ..application import engine
 from ..application.ports import (
     AuditPort,
     ClockPort,
+    GuidelinePort,
     InsolvencyPort,
     LlmError,
     LlmPort,
@@ -32,6 +33,7 @@ from ..domain.models import (
     CreditPolicy,
     Factor,
     FactorKey,
+    GuidelineSnippet,
     Reflection,
     Verdict,
 )
@@ -51,6 +53,7 @@ class ReflexionState(TypedDict, total=False):
     notes: list[str]
     route: str
     missing: FactorKey
+    guidelines: list[GuidelineSnippet]
     assessment: Assessment
 
 
@@ -67,6 +70,7 @@ class LangGraphReflexion:
         max_rounds: int = 2,
         max_refetches: int = 1,
         policy: CreditPolicy = DEFAULT_POLICY,
+        guidelines: GuidelinePort | None = None,
     ) -> None:
         self._registry = registry
         self._insolvency = insolvency
@@ -78,6 +82,7 @@ class LangGraphReflexion:
         self._max_rounds = max_rounds
         self._max_refetches = max_refetches
         self._policy = policy
+        self._guidelines = guidelines
         self._graph = self._build()
 
     def _build(self) -> Any:
@@ -148,7 +153,7 @@ class LangGraphReflexion:
 
     def _gather(self, state: ReflexionState) -> ReflexionState:
         factors = engine.gather_factors(state["counterparty"], self._insolvency, self._screening)
-        return {"factors": factors}
+        return {"factors": factors, "guidelines": engine.retrieve_guidelines(self._guidelines)}
 
     def _decide(self, state: ReflexionState) -> ReflexionState:
         result = decide(state["counterparty"], state["factors"], state["now"], self._policy)
@@ -157,7 +162,9 @@ class LangGraphReflexion:
     def _draft(self, state: ReflexionState) -> ReflexionState:
         cp, result = state["counterparty"], state["result"]
         explanation = engine.explain(cp, result)
-        assessment = engine.build_assessment(cp, result, state["factors"], explanation)
+        assessment = engine.build_assessment(
+            cp, result, state["factors"], explanation, guidelines=state.get("guidelines", [])
+        )
         try:
             with self._trace.span("draft"):
                 text = self._llm.draft(assessment)
@@ -217,7 +224,8 @@ class LangGraphReflexion:
             notes=state.get("notes", []),
         )
         assessment = engine.build_assessment(
-            cp, result, state["factors"], state["explanation"], reflection
+            cp, result, state["factors"], state["explanation"], reflection,
+            guidelines=state.get("guidelines", []),
         )
         return {"assessment": assessment}
 
@@ -228,5 +236,8 @@ class LangGraphReflexion:
             rounds=state.get("rounds", 0), revised=True, notes=state.get("notes", [])
         )
         explanation = engine.explain(cp, result)
-        assessment = engine.build_assessment(cp, result, state["factors"], explanation, reflection)
+        assessment = engine.build_assessment(
+            cp, result, state["factors"], explanation, reflection,
+            guidelines=state.get("guidelines", []),
+        )
         return {"assessment": assessment}

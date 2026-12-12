@@ -21,6 +21,7 @@ from .infrastructure.fixtures import (
     load_fixture_data,
 )
 from .infrastructure.graph import LangGraphReflexion
+from .infrastructure.guidelines import FileGuidelineRetriever
 from .infrastructure.langfuse_trace import build_tracer
 from .infrastructure.litellm_advisor import LiteLLMAdvisor
 from .infrastructure.litellm_llm import LiteLLMLlm
@@ -29,8 +30,10 @@ from .infrastructure.registry_http import HttpRegistry
 from .infrastructure.screening import StubScreening
 from .infrastructure.settings import Settings
 
-DATA_PATH = Path(__file__).resolve().parents[2] / "data" / "counterparties.json"
-POLICY_PATH = Path(__file__).resolve().parents[2] / "data" / "credit_policy.json"
+_DATA = Path(__file__).resolve().parents[2] / "data"
+DATA_PATH = _DATA / "counterparties.json"
+POLICY_PATH = _DATA / "credit_policy.json"
+GUIDELINES_PATH = _DATA / "guidelines" / "eba-gl-2020-06.chunks.json"
 
 
 def _build_ports(
@@ -54,10 +57,11 @@ def build_assessor(settings: Settings | None = None) -> DeterministicAssessor | 
     settings = settings or Settings.from_env()
     clock = SystemClock()
     policy = load_credit_policy(POLICY_PATH)
+    guidelines = FileGuidelineRetriever(GUIDELINES_PATH) if GUIDELINES_PATH.exists() else None
     registry, insolvency, screening = _build_ports(settings, clock)
 
     if not settings.has_litellm:
-        return DeterministicAssessor(registry, insolvency, screening, clock, policy)
+        return DeterministicAssessor(registry, insolvency, screening, clock, policy, guidelines)
 
     llm = LiteLLMLlm(
         model=settings.litellm_model_tier,
@@ -81,6 +85,7 @@ def build_assessor(settings: Settings | None = None) -> DeterministicAssessor | 
         audit=InMemoryAudit(),
         max_rounds=settings.reflexion_max_rounds,
         policy=policy,
+        guidelines=guidelines,
     )
 
 

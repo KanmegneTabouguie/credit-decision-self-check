@@ -17,6 +17,7 @@ from ..domain.models import (
     AuditRecord,
     Critique,
     Factor,
+    GuidelineSnippet,
     Resolution,
 )
 
@@ -59,6 +60,12 @@ class LlmPort(Protocol):
     def draft(self, assessment: Assessment) -> str: ...
 
     def critique(self, assessment: Assessment, draft: str) -> Critique: ...
+
+
+class GuidelinePort(Protocol):
+    """Retrieves cited passages from a public guideline corpus (EBA GL). Transparency only."""
+
+    def retrieve(self, query: str, k: int) -> list[GuidelineSnippet]: ...
 
 
 class AdvisoryParkedError(Exception):

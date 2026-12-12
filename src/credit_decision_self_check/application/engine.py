@@ -14,14 +14,21 @@ from ..domain.models import (
     Counterparty,
     Factor,
     FactorKey,
+    GuidelineSnippet,
     Provenance,
     Reflection,
     Verdict,
 )
 from ..domain.rules import DecisionResult, classify_outcome
-from .ports import InsolvencyPort, ScreeningPort
+from .ports import GuidelinePort, InsolvencyPort, ScreeningPort
 
 REGISTRY_SOURCE = "recherche-entreprises"
+# The relevant EBA area for this agent (SME creditworthiness); used to retrieve cited passages.
+GUIDELINE_QUERY = "creditworthiness assessment micro small enterprises borrower information"
+
+
+def retrieve_guidelines(port: GuidelinePort | None, k: int = 2) -> list[GuidelineSnippet]:
+    return port.retrieve(GUIDELINE_QUERY, k) if port is not None else []
 
 
 def assessment_id(seed: str) -> str:
@@ -74,6 +81,7 @@ def build_assessment(
     factors: list[Factor],
     explanation: str,
     reflection: Reflection | None = None,
+    guidelines: list[GuidelineSnippet] | None = None,
 ) -> Assessment:
     return Assessment(
         assessment_id=assessment_id(cp.siren),
@@ -85,6 +93,7 @@ def build_assessment(
         explanation=explanation,
         reason=result.reason,
         reflection=reflection or Reflection(),
+        guidelines=guidelines or [],
     )
 
 

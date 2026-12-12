@@ -42,13 +42,22 @@ def _facts_block(assessment: Assessment) -> str:
     return f"FACTS:\n{body}\n<data>counterparty_name: {name}</data>"
 
 
+def _guidelines_block(assessment: Assessment) -> str:
+    if not assessment.guidelines:
+        return ""
+    lines = [f"- [{g.source} {g.section}] {g.text}" for g in assessment.guidelines]
+    body = "\n".join(lines)
+    return f"\n\nAPPLICABLE GUIDELINES (cite the relevant one by source):\n{body}"
+
+
 def draft_messages(assessment: Assessment) -> list[dict[str, str]]:
+    content = (
+        f"{_facts_block(assessment)}{_guidelines_block(assessment)}"
+        "\n\nWrite a short, plain-language explanation; cite the applicable guideline if given."
+    )
     return [
         {"role": "system", "content": _SYSTEM},
-        {
-            "role": "user",
-            "content": f"{_facts_block(assessment)}\n\nWrite a short, plain-language explanation.",
-        },
+        {"role": "user", "content": content},
     ]
 
 
