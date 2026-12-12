@@ -32,12 +32,13 @@ The soft, narrative guidance (EBA/GL/2020/06 on loan origination and monitoring)
 *transparency*, never as authority:
 
 - **Source of truth** are the PDFs in shared-infra Cloudflare R2 (EBA/GL/2020/06 loan origination +
-  EBA/GL/2016/07 definition of default). `scripts/ingest_guidelines.py` pulls each, loads it with
-  LangChain `PyPDFLoader`, splits it with `RecursiveCharacterTextSplitter`, keeps only credit-relevant
-  passages (keyword-filtered per doc), embeds them through the LiteLLM gateway and upserts them into a
-  **pgvector** store (`langchain-postgres` PGVector, collection `eba_guidelines`) on the shared-infra
-  Postgres. Stable sha256 ids make re-runs idempotent; embedding is batched + throttled because the
-  shared Azure embedding tier is rate-limited.
+  EBA/GL/2016/07 definition of default). A **Dagster pipeline** (`pipelines/kb_ingest/`, partitioned
+  per document - see [MISSION-006](../missions/MISSION-006/mission.md) and AD18) pulls each from R2,
+  parses it (`PyPDFLoader`), chunks + keyword-filters + dedupes it (a pure, unit-tested stage), embeds
+  it through the LiteLLM gateway and upserts into a **pgvector** store (`langchain-postgres` PGVector,
+  collection `eba_guidelines`) on the shared-infra Postgres. Each run is a per-document refresh (delete
+  the source's old chunks, then load) so re-chunking converges; embedding is batched + throttled
+  because the shared Azure embedding tier is rate-limited.
 - **Runtime** does a real semantic top-k:
   `infrastructure/langchain_guidelines.py::LangChainPgVectorGuidelines.retrieve` embeds the query and
   runs a pgvector cosine search, returning cited snippets. **CI/offline** sets no `DATABASE_URL`, so
@@ -61,7 +62,7 @@ never load-bearing.
 
 ## Where to look
 `data/credit_policy.json`, `infrastructure/policy.py`, `domain/rules.py` (`decide`, `route`),
-`scripts/ingest_guidelines.py`, `infrastructure/langchain_guidelines.py`
+`pipelines/kb_ingest/` (the Dagster ingestion pipeline), `infrastructure/langchain_guidelines.py`
 (`LangChainPgVectorGuidelines`), `app.py::_build_guidelines`, `application/engine.py`
 (`GUIDELINE_QUERY`, `retrieve_guidelines`), `tests/test_policy.py`, `tests/test_guidelines.py`.
 Decisions: AD6, AD7, AD9, AD17 (pgvector/LangChain RAG).

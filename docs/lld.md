@@ -329,7 +329,8 @@ judgement second) · kill-switch + feature-gate (reversibility) for autonomy and
 (`retrieve_guidelines`). `infrastructure/`: `policy.py`, `langchain_guidelines.py` (pgvector RAG),
 `litellm_advisor.py`,
 `registry_http.py`/`bodacc_http.py`/`gleif_http.py`/`screening.py`/`httpclient.py` (live ports).
-`data/`: `credit_policy.json` (EBA corpus lives in pgvector). `scripts/ingest_guidelines.py`.
+`data/`: `credit_policy.json` (EBA corpus lives in pgvector, ingested by the Dagster pipeline
+`pipelines/kb_ingest/`).
 
 ### Traceability (v2)
 `CreditPolicy`/`decide`/`route` veto + `AgentDecider`/`AgentOutcome` = **AD4** (authority v2) ·

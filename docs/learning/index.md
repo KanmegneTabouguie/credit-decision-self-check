@@ -28,6 +28,7 @@ controls make giving it authority a defensible, reversible decision in an EU-AI-
 - [MISSION-003: live open-data ports + policy-as-config veto + EBA guidelines + two-homes eval](missions/MISSION-003/mission.md)
 - [MISSION-004: the autonomy ladder (graded autonomy v2, then the fully-autonomous agent v3)](missions/MISSION-004/mission.md)
 - [MISSION-005: guideline RAG on a real pgvector store (LangChain, behind a port)](missions/MISSION-005/mission.md)
+- [MISSION-006: KB ingestion as a Dagster data pipeline (partitioned, idempotent)](missions/MISSION-006/mission.md)
 
 ## See also
 - Decisions (ADRs AD1-AD16): inline in [../architecture.md](../architecture.md)

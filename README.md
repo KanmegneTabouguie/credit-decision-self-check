@@ -63,7 +63,8 @@ src/credit_decision_self_check/
   app.py         composition root (assess · decide · decide_autonomous + kill-switch)
 evals/           golden datasets (scenarios/autonomy/concern .yaml) + scorers + runner + Langfuse concern eval
 bench/           measure_tokens.py + TOKENS.md (FinOps)
-scripts/         ingest_guidelines.py (R2 PDFs -> pgvector via LangChain) · sync_prompts.py (-> Langfuse mirror)
+pipelines/       Dagster KB-ingestion pipeline (R2 PDFs -> clean/chunk -> embed -> pgvector); see pipelines/README.md
+scripts/         sync_prompts.py (prompt registry -> Langfuse mirror)
 ```
 
 ## Docs

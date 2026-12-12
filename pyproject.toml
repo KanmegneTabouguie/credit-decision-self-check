@@ -31,6 +31,19 @@ rag = [
     "pypdf>=4",
     "boto3>=1.34",
 ]
+# Dagster data pipeline that orchestrates KB ingestion (download -> clean/chunk -> embed -> load).
+# A project-local code location consuming the shared-infra data plane; shared-infra runs no Dagster.
+pipeline = [
+    "dagster>=1.9",
+    "dagster-webserver>=1.9",
+    "langchain-postgres>=0.0.12",
+    "langchain-openai>=0.2",
+    "langchain-community>=0.3",
+    "langchain-text-splitters>=0.3",
+    "psycopg[binary]>=3.1",
+    "pypdf>=4",
+    "boto3>=1.34",
+]
 
 [dependency-groups]
 dev = [
@@ -56,6 +69,7 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 [tool.ruff.lint.per-file-ignores]
 "bench/*" = ["E402"]  # sys.path shim before imports so the script runs standalone
 "scripts/*" = ["E402", "E501"]  # standalone scripts: sys.path shim + long R2 keys / docstrings
+"pipelines/*" = ["E501"]  # Dagster code location: long R2 keys / docstrings
 
 [tool.mypy]
 python_version = "3.12"

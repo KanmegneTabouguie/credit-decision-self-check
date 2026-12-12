@@ -1,5 +1,10 @@
 # MISSION-005: guideline RAG on a real pgvector store (LangChain, behind a port)
 
+> Note: this mission introduced pgvector RAG via a standalone `scripts/ingest_guidelines.py`. The
+> ingestion orchestration was then superseded by a Dagster pipeline (`pipelines/kb_ingest/`, AD18) in
+> [MISSION-006](../MISSION-006/mission.md); the script was removed. The runtime retriever and the
+> cited-only design below are unchanged.
+
 - **Mode:** Guide (a real external datastore - the shared-infra Postgres + pgvector - and a new
   framework dependency; the owner directed using a real vector DB, not flat files or fakes).
 - **Objective:** replace the committed-JSON + lexical top-k guideline corpus with real semantic
