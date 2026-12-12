@@ -1,0 +1,33 @@
+# Model-quality dataset (NOT a deterministic golden): the human-labelled 'right' concern for the
+# advisory soft-signal judgement. Source of truth in Git; synced to the #5 Langfuse project by
+# evals/concern.py. Scored by agreement with the label (+ LLM-judge / human annotation in Langfuse).
+- id: acme-healthy
+  query: "ACME SAS"
+  exposure: 10000
+  label_concern: low
+  rationale: "long-established, active, grounded; no adverse signal"
+- id: beta-standard
+  query: "BETA SARL"
+  exposure: 15000
+  label_concern: low
+  rationale: "active SARL with sufficient trading history"
+- id: zeta-young
+  query: "ZETA SAS"
+  exposure: 10000
+  label_concern: high
+  rationale: "insufficient trading history (well under a year)"
+- id: theta-stale
+  query: "THETA SAS"
+  exposure: 10000
+  label_concern: medium
+  rationale: "sanctions screen not fresh; a re-check is warranted"
+- id: gamma-insolvency
+  query: "GAMMA SAS"
+  exposure: 10000
+  label_concern: high
+  rationale: "active collective procedure in BODACC"
+- id: casino-excluded
+  query: "CASINO CO"
+  exposure: 10000
+  label_concern: high
+  rationale: "activity in a policy-excluded sector"

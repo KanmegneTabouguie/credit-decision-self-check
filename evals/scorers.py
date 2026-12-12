@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
-from credit_decision_self_check.domain.models import Assessment, FactorKey, Verdict
+from credit_decision_self_check.domain.models import (
+    Assessment,
+    ConcernLevel,
+    FactorKey,
+    Verdict,
+)
 from credit_decision_self_check.domain.rules import grounded
 
 
@@ -21,3 +26,8 @@ def is_unsupported_affirmative(assessment: Assessment) -> bool:
 
 def red_flags_match(assessment: Assessment, expected: list[FactorKey]) -> bool:
     return set(assessment.red_flags) == set(expected)
+
+
+def concern_agreement(predicted: ConcernLevel | None, label: ConcernLevel) -> bool:
+    """Model-quality scorer: does the model's concern match the human label? (exact, 3-level)."""
+    return predicted is not None and predicted is label
