@@ -488,14 +488,12 @@ name = "credit-decision-self-check"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "langgraph" },
+    { name = "litellm" },
     { name = "pydantic" },
 ]
 
 [package.optional-dependencies]
-live = [
-    { name = "langgraph" },
-    { name = "litellm" },
-]
 trace = [
     { name = "langfuse" },
 ]
@@ -516,12 +514,12 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "langfuse", marker = "extra == 'trace'" },
-    { name = "langgraph", marker = "extra == 'live'", specifier = ">=0.2" },
-    { name = "litellm", marker = "extra == 'live'", specifier = ">=1.0" },
+    { name = "langgraph", specifier = ">=0.2" },
+    { name = "litellm", specifier = ">=1.0" },
     { name = "pydantic", specifier = ">=2" },
     { name = "streamlit", marker = "extra == 'ui'" },
 ]
-provides-extras = ["live", "ui", "trace"]
+provides-extras = ["ui", "trace"]
 
 [package.metadata.requires-dev]
 dev = [

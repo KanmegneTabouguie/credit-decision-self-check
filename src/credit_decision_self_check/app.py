@@ -1,0 +1,63 @@
+"""Composition root. Fixtures are the data-ports (offline gate); the LLM Reflexion graph wires in
+only when a LiteLLM gateway is set; else the deterministic engine runs (both expose `.assess`).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from .application.deterministic import DeterministicAssessor
+from .domain.models import Assessment, AssessmentRequest
+from .infrastructure.audit import InMemoryAudit
+from .infrastructure.clock import SystemClock
+from .infrastructure.fixtures import (
+    FixtureInsolvency,
+    FixtureRegistry,
+    FixtureScreening,
+    load_fixture_data,
+)
+from .infrastructure.graph import LangGraphReflexion
+from .infrastructure.langfuse_trace import build_tracer
+from .infrastructure.litellm_llm import LiteLLMLlm
+from .infrastructure.settings import Settings
+
+DATA_PATH = Path(__file__).resolve().parents[2] / "data" / "counterparties.json"
+
+
+def build_assessor(settings: Settings | None = None) -> DeterministicAssessor | LangGraphReflexion:
+    settings = settings or Settings.from_env()
+    data = load_fixture_data(DATA_PATH)
+    clock = SystemClock()
+    registry = FixtureRegistry(data, clock)
+    insolvency = FixtureInsolvency(data, clock)
+    screening = FixtureScreening(data, clock)
+
+    if not settings.has_litellm:
+        return DeterministicAssessor(registry, insolvency, screening, clock)
+
+    llm = LiteLLMLlm(
+        model=settings.litellm_model_tier,
+        base_url=settings.litellm_base_url,
+        api_key=settings.litellm_api_key,
+        max_tokens=settings.reflexion_token_cap,
+    )
+    trace = build_tracer(
+        enabled=settings.langfuse_enabled,
+        host=settings.langfuse_host,
+        public_key=settings.langfuse_public_key,
+        secret_key=settings.langfuse_secret_key,
+    )
+    return LangGraphReflexion(
+        registry=registry,
+        insolvency=insolvency,
+        screening=screening,
+        clock=clock,
+        llm=llm,
+        trace=trace,
+        audit=InMemoryAudit(),
+        max_rounds=settings.reflexion_max_rounds,
+    )
+
+
+def assess(query: str, settings: Settings | None = None) -> Assessment:
+    return build_assessor(settings).assess(AssessmentRequest(query=query))

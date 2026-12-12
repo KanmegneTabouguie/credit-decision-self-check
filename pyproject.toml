@@ -10,13 +10,11 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "pydantic>=2",
-]
-
-[project.optional-dependencies]
-live = [
     "langgraph>=0.2",
     "litellm>=1.0",
 ]
+
+[project.optional-dependencies]
 ui = ["streamlit"]
 trace = ["langfuse"]
 

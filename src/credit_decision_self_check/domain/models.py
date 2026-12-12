@@ -150,3 +150,28 @@ class HumanDecision(BaseModel):
     analyst: str
     decided_at: datetime
     note: str | None = None
+
+
+class Critique(BaseModel):
+    """The model's self-critique of its own draft explanation. Drives re-fetch / abstain only."""
+
+    model_config = {"frozen": True}
+
+    faithful: bool  # every stated factor is backed by a gathered factor, nothing missed or stale
+    missing_factor: FactorKey | None = None  # a factor the draft leaned on but was not grounded
+    stale: bool = False
+    note: str = ""
+
+
+class AuditRecord(BaseModel):
+    """Traceability record (AI-Act Art. 12). Written fail-closed before an assessment returns."""
+
+    model_config = {"frozen": True}
+
+    assessment_id: str
+    query: str
+    verdict: Verdict
+    factors: list[Factor] = Field(default_factory=list)
+    reason: str | None = None
+    reflection: Reflection = Reflection()
+    created_at: datetime

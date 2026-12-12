@@ -1,14 +1,15 @@
-"""Ports (Protocols). Adapters live in infrastructure/. MVP-core needs only these four.
+"""Ports (Protocols). Adapters live in infrastructure/.
 
-LlmPort / TracePort / AuditPort are introduced with the live/Reflexion layer (S5/S7).
+MVP-core needs Registry/Insolvency/Screening/Clock. The live/Reflexion layer adds Llm/Trace/Audit.
 """
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager
 from datetime import datetime
 from typing import Protocol
 
-from ..domain.models import Factor, Resolution
+from ..domain.models import Assessment, AuditRecord, Critique, Factor, Resolution
 
 
 class RegistryPort(Protocol):
@@ -31,3 +32,23 @@ class ScreeningPort(Protocol):
 
 class ClockPort(Protocol):
     def now(self) -> datetime: ...
+
+
+class LlmError(Exception):
+    """Raised by an LlmPort adapter on failure / budget exceeded. The loop fails safe to ABSTAIN."""
+
+
+class LlmPort(Protocol):
+    """The model drafts and critiques its own explanation. It never sets the verdict."""
+
+    def draft(self, assessment: Assessment) -> str: ...
+
+    def critique(self, assessment: Assessment, draft: str) -> Critique: ...
+
+
+class TracePort(Protocol):
+    def span(self, name: str) -> AbstractContextManager[None]: ...
+
+
+class AuditPort(Protocol):
+    def record(self, record: AuditRecord) -> None: ...

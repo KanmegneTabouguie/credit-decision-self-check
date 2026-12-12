@@ -1,0 +1,43 @@
+"""Runtime settings from the environment (never hard-coded; secrets live in .env / the vault)."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+
+
+def _flag(name: str, default: str = "false") -> bool:
+    return os.getenv(name, default).strip().lower() == "true"
+
+
+@dataclass(frozen=True)
+class Settings:
+    litellm_base_url: str
+    litellm_api_key: str
+    litellm_model_tier: str
+    langfuse_enabled: bool
+    langfuse_host: str
+    langfuse_public_key: str
+    langfuse_secret_key: str
+    reflexion_max_rounds: int
+    reflexion_token_cap: int
+    advisory_enabled: bool
+
+    @classmethod
+    def from_env(cls) -> Settings:
+        return cls(
+            litellm_base_url=os.getenv("LITELLM_BASE_URL", ""),
+            litellm_api_key=os.getenv("LITELLM_API_KEY", ""),
+            litellm_model_tier=os.getenv("LITELLM_MODEL_TIER", "tier-premium"),
+            langfuse_enabled=_flag("LANGFUSE_ENABLED"),
+            langfuse_host=os.getenv("LANGFUSE_HOST", "https://cloud.langfuse.com"),
+            langfuse_public_key=os.getenv("LANGFUSE_PUBLIC_KEY", ""),
+            langfuse_secret_key=os.getenv("LANGFUSE_SECRET_KEY", ""),
+            reflexion_max_rounds=int(os.getenv("REFLEXION_MAX_ROUNDS", "2")),
+            reflexion_token_cap=int(os.getenv("REFLEXION_TOKEN_CAP", "6000")),
+            advisory_enabled=_flag("ADVISORY_ENABLED"),
+        )
+
+    @property
+    def has_litellm(self) -> bool:
+        return bool(self.litellm_base_url)
