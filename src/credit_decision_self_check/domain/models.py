@@ -163,6 +163,16 @@ class Critique(BaseModel):
     note: str = ""
 
 
+class AdvisoryCritique(BaseModel):
+    """The advisor's self-critique of its own soft-signal judgement (drives a bounded revision)."""
+
+    model_config = {"frozen": True}
+
+    satisfied: bool
+    revised_concern: ConcernLevel | None = None
+    note: str = ""
+
+
 class AuditRecord(BaseModel):
     """Traceability record (AI-Act Art. 12). Written fail-closed before an assessment returns."""
 

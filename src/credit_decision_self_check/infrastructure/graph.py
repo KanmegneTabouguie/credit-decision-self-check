@@ -129,6 +129,7 @@ class LangGraphReflexion:
                 created_at=now,
             )
         )
+        self._trace.flush()  # send batched spans (short-lived runs would otherwise lose them)
         return assessment
 
     # --- nodes -------------------------------------------------------------

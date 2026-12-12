@@ -7,7 +7,13 @@ from contextlib import contextmanager
 
 from credit_decision_self_check.application.deterministic import DeterministicAssessor
 from credit_decision_self_check.application.ports import AuditPort, LlmError, TracePort
-from credit_decision_self_check.domain.models import Assessment, Critique
+from credit_decision_self_check.domain.models import (
+    AdvisoryCritique,
+    AdvisoryOpinion,
+    Assessment,
+    ConcernLevel,
+    Critique,
+)
 from credit_decision_self_check.infrastructure.audit import InMemoryAudit
 from credit_decision_self_check.infrastructure.fixtures import (
     FixtureInsolvency,
@@ -23,6 +29,9 @@ class NullTrace:
     @contextmanager
     def span(self, name: str) -> Iterator[None]:
         yield
+
+    def flush(self) -> None:
+        return None
 
 
 class ScriptedLlm:
@@ -58,6 +67,29 @@ class ScriptedLlm:
             self._index += 1
             return crit
         return Critique(faithful=True)
+
+
+class ScriptedAdvisor:
+    """A deterministic AdvisorPort for the advisory-layer tests."""
+
+    def __init__(
+        self,
+        concern: ConcernLevel = ConcernLevel.low,
+        critiques: list[AdvisoryCritique] | None = None,
+    ) -> None:
+        self._concern = concern
+        self._critiques = critiques or []
+        self._index = 0
+
+    def propose(self, assessment: Assessment, exposure: float | None) -> AdvisoryOpinion:
+        return AdvisoryOpinion(enabled=True, concern_level=self._concern)
+
+    def critique(self, opinion: AdvisoryOpinion) -> AdvisoryCritique:
+        if self._index < len(self._critiques):
+            crit = self._critiques[self._index]
+            self._index += 1
+            return crit
+        return AdvisoryCritique(satisfied=True)
 
 
 def build_deterministic() -> DeterministicAssessor:

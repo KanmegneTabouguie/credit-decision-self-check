@@ -9,7 +9,15 @@ from contextlib import AbstractContextManager
 from datetime import datetime
 from typing import Protocol
 
-from ..domain.models import Assessment, AuditRecord, Critique, Factor, Resolution
+from ..domain.models import (
+    AdvisoryCritique,
+    AdvisoryOpinion,
+    Assessment,
+    AuditRecord,
+    Critique,
+    Factor,
+    Resolution,
+)
 
 
 class RegistryPort(Protocol):
@@ -46,8 +54,22 @@ class LlmPort(Protocol):
     def critique(self, assessment: Assessment, draft: str) -> Critique: ...
 
 
+class AdvisoryParkedError(Exception):
+    """Raised when the advisory layer is queried while OFF (feature-gated, reversible)."""
+
+
+class AdvisorPort(Protocol):
+    """Non-binding soft-signal judge. It informs a human; it never touches the verdict."""
+
+    def propose(self, assessment: Assessment, exposure: float | None) -> AdvisoryOpinion: ...
+
+    def critique(self, opinion: AdvisoryOpinion) -> AdvisoryCritique: ...
+
+
 class TracePort(Protocol):
     def span(self, name: str) -> AbstractContextManager[None]: ...
+
+    def flush(self) -> None: ...
 
 
 class AuditPort(Protocol):

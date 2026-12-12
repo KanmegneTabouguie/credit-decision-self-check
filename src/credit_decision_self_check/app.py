@@ -6,9 +6,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .application.advisory import AdvisoryLayer
 from .application.deterministic import DeterministicAssessor
 from .application.ports import InsolvencyPort, RegistryPort, ScreeningPort
-from .domain.models import Assessment, AssessmentRequest
+from .domain.models import AdvisoryOpinion, Assessment, AssessmentRequest
 from .infrastructure.audit import InMemoryAudit
 from .infrastructure.bodacc_http import HttpInsolvency
 from .infrastructure.clock import SystemClock
@@ -20,6 +21,7 @@ from .infrastructure.fixtures import (
 )
 from .infrastructure.graph import LangGraphReflexion
 from .infrastructure.langfuse_trace import build_tracer
+from .infrastructure.litellm_advisor import LiteLLMAdvisor
 from .infrastructure.litellm_llm import LiteLLMLlm
 from .infrastructure.registry_http import HttpRegistry
 from .infrastructure.screening import StubScreening
@@ -79,3 +81,20 @@ def build_assessor(settings: Settings | None = None) -> DeterministicAssessor | 
 
 def assess(query: str, settings: Settings | None = None) -> Assessment:
     return build_assessor(settings).assess(AssessmentRequest(query=query))
+
+
+def build_advisory(settings: Settings | None = None) -> AdvisoryLayer:
+    """The advisory layer is OFF by default; querying it then raises a documented parked error."""
+    settings = settings or Settings.from_env()
+    advisor = LiteLLMAdvisor(
+        model=settings.litellm_model_tier,
+        base_url=settings.litellm_base_url,
+        api_key=settings.litellm_api_key,
+    )
+    return AdvisoryLayer(advisor, enabled=settings.advisory_enabled)
+
+
+def assess_advisory(
+    assessment: Assessment, exposure: float | None = None, settings: Settings | None = None
+) -> AdvisoryOpinion:
+    return build_advisory(settings).assess(assessment, exposure)
