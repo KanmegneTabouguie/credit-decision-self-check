@@ -18,19 +18,23 @@ supposant qu'il se trompera.</p>
 À partir d'une contrepartie (SIREN ou nom) et d'une exposition demandée, produire un pré-examen de
 crédit **groundé et cité** : `GO` (éligible à une revue humaine), `NO_GO` (drapeau rouge dur) ou
 `ABSTAIN` (preuves insuffisantes, on renvoie à un humain) - sur de vraies données publiques
-(Recherche d'entreprises, BODACC, GLEIF) et **sans jamais inventer un facteur**.
+(Recherche d'entreprises, BODACC, GLEIF, comptes annuels INPI) et **sans jamais inventer un facteur**.
 
 ## L'app, en vrai
 
-![L'app : une contrepartie, un verdict GO éligible à revue humaine, l'explication, et chaque facteur sourcé (recherche-entreprises, bodacc, screen_entity), avec la décision humaine obligatoire](/credit-decision-self-check/proof/streamlit.png)
+![L'app : OMEGA SARL -> NO-GO, drapeau rouge financial_health=negative_equity (comptes annuels INPI), chaque facteur sourcé, et la décision humaine obligatoire](/credit-decision-self-check/proof/streamlit.png)
 
 ## Par défaut : un workflow déterministe, le code décide
 
 Le verdict n'est pas dans la sortie du modèle. Il est recalculé par du code pur
 (`domain/rules.py:decide`) dans un ordre qui est toute l'histoire de sécurité : drapeaux durs ->
 politique -> facteur manquant -> preuve périmée -> trop jeune -> sinon GO. Chaque facteur provient
-d'un **port de données** avec sa provenance ; un `GO` ne peut exister que si les six facteurs requis
-ont été lus depuis une source. "Aucune affirmation non étayée" est donc **structurel**.
+d'un **port de données** avec sa provenance ; un `GO` ne peut exister que si les facteurs requis ont
+été lus depuis une source. "Aucune affirmation non étayée" est donc **structurel**. Les drapeaux durs
+incluent l'insolvabilité (BODACC), un hit sanctions, une identité cessée, un secteur exclu, et - depuis
+les **comptes annuels INPI** - des **capitaux propres négatifs** (un signal de détresse reconnu par la
+loi française, pas un score inventé). Un facteur financier absent ne force jamais un ABSTAIN : il est
+additif.
 
 <div class="card">
 
@@ -44,11 +48,31 @@ pipeline sans LLM.
 
 ## La preuve, mesurée
 
-![Métriques : 25 cas golden gatant la CI, 71 tests hors-ligne, 0 affirmation non étayée, 1 run autonome sur 3 a divergé (le shadow l'a vu), et les tokens FinOps 0 / 195 / 432 / 669 avec un verdict identique partout](/credit-decision-self-check/proof/metrics-card.png)
+![Métriques : 27 cas golden gatant la CI, 80 tests hors-ligne, 0 affirmation non étayée, 1 run autonome sur 3 a divergé (le shadow l'a vu), une KB de 7 documents sur pgvector avec Recall@3 = 1.00, et le verdict en code incluant les capitaux propres négatifs](/credit-decision-self-check/proof/metrics-card.png)
 
 Le verdict est **identique** entre le pipeline, le simple passage et Reflexion (c'est la gate
 d'équivalence). Donc **Reflexion ne rapporte rien sur la décision** : son coût (195 -> 432 -> 669
 tokens) est un **pari sur la qualité** de l'explication, pas sur le verdict.
+
+## Comme un analyste : il consulte des guidelines (cité seulement)
+
+Un vrai analyste ne lit pas que des données, il consulte les guidelines du régulateur. L'agent a donc
+une **base de connaissances** de **7 documents** (EBA sur l'octroi, la définition du défaut, les NPE,
+l'ESG ; l'EU AI Act ; une notice ACPR et le code de cotation de la Banque de France) - un **vrai
+vector store pgvector**, interrogé en top-k sémantique.
+
+<div class="card">
+
+**C'est le seul endroit où j'ai pris LangChain, et exprès.** Ma règle de choix de framework est "la
+couche la plus basse qui marche" : pour l'orchestration, LangGraph suffit (j'ai écarté LangChain sur
+#2/#3/#4). Mais pour du **vrai RAG**, les loaders/splitters/vector stores de LangChain *sont* la couche
+la plus basse qui marche - alors je les prends, mais **derrière un port** (le cœur n'importe jamais
+LangChain). L'ingestion est un **pipeline Dagster** (PDF du R2 -> parse/chunk -> embed -> pgvector),
+partitionné par document, avec un asset check (chaque chunk cite une source connue) et un sensor R2.
+Qualité mesurée : **Recall@3 = 1.00** sur 7 requêtes ciblées. Et surtout : **cité seulement** - les
+guidelines ne touchent jamais le verdict.
+
+</div>
 
 ## La bascule : le premier vrai agent du parcours
 
@@ -85,16 +109,19 @@ un décideur non déterministe en supposant qu'il dérive, pas en lui faisant co
 
 ## Comment c'est construit
 
-- une architecture **hexagonale** : le cœur (règles + grounding) ignore LangGraph / LiteLLM / les
-  API publiques ; on branche via des **ports** ;
+- une architecture **hexagonale** : le cœur (règles + grounding) ignore LangGraph / LiteLLM /
+  LangChain / les API publiques ; on branche via des **ports** ;
 - **LangGraph** orchestre la boucle Reflexion bornée, **LiteLLM** (température 0) fait draft/critique
-  et le tool-calling ;
+  et le tool-calling, **LangChain** uniquement la couche RAG (derrière un port) ;
+- un **pipeline de données Dagster** pour l'ingestion de la KB (partitionné par document, asset check
+  + sensor R2), sur le **Postgres + pgvector partagé** du shared-infra ;
 - une **politique de crédit as-config** (`credit_policy.json` : âge mini, secteurs exclus, plafond
-  d'exposition) appliquée comme **veto code**, et les **guidelines EBA** (EBA/GL/2020/06, stockées
-  dans le S3/R2 du shared-infra) **citées seulement**, jamais décisionnelles ;
-- l'évaluation en **deux maisons** : un golden déterministe en CI (gate dur, 25 cas) et la qualité
-  du modèle dans Langfuse ; un **registre de prompts versionné** dont l'identité est attachée à
-  chaque génération ; une observabilité Langfuse où **chaque appel est journalisé une seule fois**.
+  d'exposition) appliquée comme **veto code**, et les **guidelines** (7 docs EBA/UE/FR dans le R2)
+  **citées seulement**, jamais décisionnelles ;
+- l'évaluation en **deux maisons** : un golden déterministe en CI (gate dur, 27 cas) et la qualité
+  du modèle dans Langfuse (concern + **Recall@3 = 1.00** sur la récupération) ; un **registre de
+  prompts versionné** dont l'identité est attachée à chaque génération ; une observabilité Langfuse où
+  **chaque appel est journalisé une seule fois**.
 
 ## Ce que j'en retire
 

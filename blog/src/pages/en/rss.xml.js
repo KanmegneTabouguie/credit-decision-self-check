@@ -13,8 +13,8 @@ export function GET(context) {
         title:
           'I let a model decide a credit on its own, then built the guardrails that make it defensible',
         description:
-          "An SME credit pre-check on real French open data. By default code decides and every factor is sourced; optionally the model genuinely decides, wrapped in a sanctions legal floor, a deterministic shadow and a kill-switch. The honest finding: on a real run the model diverged, and the shadow caught it.",
-        pubDate: new Date('2026-12-12'),
+          "An SME credit pre-check on real French open data (Recherche d'entreprises, BODACC, GLEIF, INPI filed accounts). Code decides (hard flags incl. negative equity); a 7-guideline KB on pgvector (ingested by a Dagster pipeline, Recall@3 = 1.00) is cited-only; optionally the model genuinely decides, wrapped in a sanctions legal floor, a deterministic shadow and a kill-switch.",
+        pubDate: new Date('2026-12-13'),
         link: '/credit-decision-self-check/en/',
         categories: ['ai', 'credit', 'eu-ai-act', 'reflexion', 'langgraph'],
         content: `
