@@ -27,7 +27,7 @@ from .domain.models import (
 from .infrastructure.audit import InMemoryAudit
 from .infrastructure.bodacc_http import HttpInsolvency
 from .infrastructure.clock import SystemClock
-from .infrastructure.financials_http import HttpFinancials
+from .infrastructure.financials_recherche import RechercheEntreprisesFinancials
 from .infrastructure.fixtures import (
     FixtureFinancials,
     FixtureInsolvency,
@@ -77,7 +77,9 @@ def _build_ports(
             HttpRegistry(clock),
             HttpInsolvency(clock),
             StubScreening(clock),
-            HttpFinancials(clock, settings.financials_url, settings.financials_token),
+            # recherche-entreprises exposes resultat net (a net-loss concern), no key / no block;
+            # the INPI adapter (financials_http.py, real equity -> hard flag) waits on RNE rights.
+            RechercheEntreprisesFinancials(clock),
         )
     data = load_fixture_data(DATA_PATH)
     return (

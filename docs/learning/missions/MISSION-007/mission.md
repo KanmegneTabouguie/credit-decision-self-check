@@ -31,13 +31,23 @@
   no ABSTAIN); the fixture returns None when no accounts are filed.
 - Verdict change validated via the app offline path: OMEGA -> NO_GO, SIGMA -> GO, ACME -> GO unchanged.
 
+## Live financials - now wired (Recherche d'entreprises)
+The live financial signal is **Recherche d'entreprises** (`financials_recherche.py`), the open API #5
+already calls: its `finances` block gives resultat net + CA (no key, no block). A **net loss ->
+concern** (a softer signal than the equity hard flag). Live-validated: OVH FY2025 returns real CA +
+resultat net; the factor derives end-to-end. `KAPPA SAS` (fixture) exercises the net-loss concern
+offline, and a new eval scenario pins that a net loss does NOT block the verdict.
+
 ## What is NOT done, and why (honest)
+- **Live INPI financials (real equity -> hard flag):** `scripts/inpi_login.py` logs in to the RNE SSO
+  and stores a token (works with a browser UA). But the data endpoint returns 403
+  `Vous n'avez pas les droits` - a basic data.inpi.fr account can authenticate but lacks **RNE API data
+  rights** (INPI grants those on request/validation). `HttpFinancials` is built + fail-safe, ready once
+  the rights are granted. Pappers (free key exposes equity) is the other option, but its accounts need
+  a paid tier.
 - **Live sanctions (#1 yente):** `#1` is `01-underwriting-data-tools` and exposes no running
   `screen_entity` service; `StubScreening` stays the safe default (no screen -> ABSTAIN). The
   `ScreeningPort` seam is ready; wiring waits on that service.
-- **Live INPI financials:** the HTTP adapter is built but not live-validated - no INPI RNE creds
-  available. It is fail-safe (None without creds), so the offline/fixture path is the source of truth
-  today. Finishing it needs an INPI token + confirming the exact account JSON mapping.
 
 ## What this teaches
 How to extend a high-risk deterministic verdict with a new data dimension **without** crossing into

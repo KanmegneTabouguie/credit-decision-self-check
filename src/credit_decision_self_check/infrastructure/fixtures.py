@@ -106,12 +106,13 @@ class FixtureFinancials(_FixtureBase):
         if not fin:  # most fixtures file no accounts -> no factor (not an abstain)
             return None
         fetched_at = self._clock.now() - timedelta(days=int(fin.get("fetched_days_ago", 120)))
+        equity = fin.get("equity_eur")
         return Financials(
             siren=siren,
             fiscal_year=int(fin["fiscal_year"]),
-            equity_eur=float(fin["equity_eur"]),
+            equity_eur=float(equity) if equity is not None else None,
             net_result_eur=fin.get("net_result_eur"),
             turnover_eur=fin.get("turnover_eur"),
-            source="inpi-rne",
+            source=str(fin.get("source", "inpi-rne")),
             fetched_at=fetched_at,
         )

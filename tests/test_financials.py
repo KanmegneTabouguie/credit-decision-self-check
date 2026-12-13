@@ -6,8 +6,17 @@ with no filed accounts is unaffected (financial_health is not required -> no spu
 
 from __future__ import annotations
 
+import os
+
+import pytest
+
 from credit_decision_self_check.application.deterministic import DeterministicAssessor
-from credit_decision_self_check.domain.models import AssessmentRequest, FactorKey, Verdict
+from credit_decision_self_check.domain.models import (
+    AssessmentRequest,
+    FactorKey,
+    FactorOutcome,
+    Verdict,
+)
 from credit_decision_self_check.infrastructure.fixtures import (
     FixtureFinancials,
     FixtureInsolvency,
@@ -59,4 +68,29 @@ def test_fixture_returns_none_when_no_accounts_filed() -> None:
     fin = FixtureFinancials(data, EVAL_CLOCK)
     assert fin.get_financials("552100554") is None  # ACME, no accounts
     acc = fin.get_financials("552100563")  # OMEGA
-    assert acc is not None and acc.equity_eur < 0
+    assert acc is not None and acc.equity_eur is not None and acc.equity_eur < 0
+
+
+def test_net_loss_is_a_concern_not_a_veto() -> None:
+    # KAPPA has a net loss but no equity figure (recherche-entreprises source): concern, not NO_GO
+    outcome = _assessor(with_financials=True).assess(AssessmentRequest(query="KAPPA SAS"))
+    assert outcome.verdict is Verdict.GO  # a net loss does not block the verdict
+    fin = next(f for f in outcome.factors if f.key is FactorKey.financial_health)
+    assert fin.value == "net_loss"
+    assert fin.outcome is FactorOutcome.concern
+    assert fin.provenance.source == "recherche-entreprises"
+
+
+@pytest.mark.online
+def test_recherche_financials_live() -> None:
+    from credit_decision_self_check.infrastructure.clock import SystemClock
+    from credit_decision_self_check.infrastructure.financials_recherche import (
+        RechercheEntreprisesFinancials,
+    )
+
+    if os.getenv("CDSC_SKIP_LIVE"):
+        pytest.skip("live net opt-out")
+    acc = RechercheEntreprisesFinancials(SystemClock()).get_financials("424761419")  # OVH
+    assert acc is not None
+    assert acc.turnover_eur is not None  # ca is exposed
+    assert acc.source == "recherche-entreprises"

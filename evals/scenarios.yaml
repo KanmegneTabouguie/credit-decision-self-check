@@ -50,3 +50,6 @@
 - id: healthy-financials-go
   query: "SIGMA SAS"
   expect_verdict: GO
+- id: net-loss-is-concern-not-veto
+  query: "KAPPA SAS"
+  expect_verdict: GO

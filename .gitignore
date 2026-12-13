@@ -25,3 +25,7 @@ blog/dist/
 .tmp_dagster_home_*/
 dagster_home/
 .dagster/
+
+# INPI credentials (plaintext) - never commit
+scripts/credential.md
+scripts/credential*.md

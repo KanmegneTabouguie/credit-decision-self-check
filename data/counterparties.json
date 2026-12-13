@@ -182,6 +182,28 @@
       }
     },
     {
+      "aliases": ["kappa sas", "552100565"],
+      "resolve": "ok",
+      "siren": "552100565",
+      "name": "KAPPA SAS",
+      "legal_form": "SAS",
+      "age_days": 3000,
+      "status": "active",
+      "lei": null,
+      "registry_days_ago": 0,
+      "collective_procedure": "none",
+      "collective_days_ago": 1,
+      "sanctions": "clear",
+      "sanctions_days_ago": 0,
+      "financials": {
+        "fiscal_year": 2024,
+        "net_result_eur": -42000.0,
+        "turnover_eur": 880000.0,
+        "source": "recherche-entreprises",
+        "fetched_days_ago": 60
+      }
+    },
+    {
       "aliases": ["ambiguous co"],
       "resolve": "ambiguous"
     }

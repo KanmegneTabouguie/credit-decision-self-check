@@ -69,14 +69,19 @@ def gather_factors(
 def _financial_factor(cp: Counterparty, financials: FinancialsPort | None) -> Factor | None:
     """Optional, additive: derive a grounded financial_health factor from filed accounts, if any.
 
-    Negative equity -> a hard flag (legal distress signal). Absence of accounts does NOT abstain
-    (financial_health is not a required factor); it simply adds no factor."""
+    Negative equity -> hard flag (legal distress). A net loss -> a softer concern. Absence of filed
+    accounts does NOT abstain (not a required factor); it simply adds no factor."""
     if financials is None:
         return None
     acc = financials.get_financials(cp.siren)
     if acc is None:
         return None
-    value = "negative_equity" if acc.equity_eur < 0 else "ok"
+    if acc.equity_eur is not None and acc.equity_eur < 0:
+        value = "negative_equity"
+    elif acc.net_result_eur is not None and acc.net_result_eur < 0:
+        value = "net_loss"
+    else:
+        value = "ok"
     return Factor(
         key=FactorKey.financial_health,
         value=value,

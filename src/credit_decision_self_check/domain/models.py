@@ -95,8 +95,8 @@ class Financials(BaseModel):
 
     siren: str
     fiscal_year: int
-    equity_eur: float  # capitaux propres
-    net_result_eur: float | None = None
+    equity_eur: float | None = None  # capitaux propres (INPI/Pappers); None from sources without it
+    net_result_eur: float | None = None  # resultat net (recherche-entreprises exposes this)
     turnover_eur: float | None = None  # chiffre d'affaires
     source: str = "inpi-rne"
     fetched_at: datetime

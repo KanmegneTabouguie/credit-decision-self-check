@@ -76,8 +76,13 @@ def classify_outcome(key: FactorKey, value: str) -> FactorOutcome:
     if key is FactorKey.sanctions_pep:
         return FactorOutcome.blocking if value.startswith("hit") else FactorOutcome.neutral
     if key is FactorKey.financial_health:
-        # negative equity (capitaux propres negatifs) = a legal distress signal -> hard flag
-        return FactorOutcome.blocking if value == "negative_equity" else FactorOutcome.neutral
+        # negative equity (capitaux propres negatifs) = a legal distress signal -> hard flag.
+        # a net loss (resultat net negatif) is a softer signal -> concern, not a veto.
+        if value == "negative_equity":
+            return FactorOutcome.blocking
+        if value == "net_loss":
+            return FactorOutcome.concern
+        return FactorOutcome.neutral
     if key is FactorKey.activity_status:
         if value == CompanyStatus.active.value:
             return FactorOutcome.neutral
