@@ -1,0 +1,17 @@
+# Retrieval-quality golden: does the right guideline come back for a targeted query? (Recall@K)
+# expect_source is a substring that must appear in at least one of the top-k retrieved sources.
+# This is the model-quality / RAG home (needs pgvector), not the deterministic gate.
+- query: "creditworthiness assessment of a micro or small enterprise borrower"
+  expect_source: "EBA/GL/2020/06"
+- query: "when is an obligor past due and in default"
+  expect_source: "EBA/GL/2016/07"
+- query: "management of non-performing and forborne exposures workout"
+  expect_source: "EBA/GL/2018/06"
+- query: "ESG climate and transition risk as a driver of credit risk"
+  expect_source: "EBA/GL/2025/01"
+- query: "human oversight of high-risk AI credit scoring systems"
+  expect_source: "AI Act"
+- query: "octroi de credit et capacite de remboursement de l'emprunteur"
+  expect_source: "ACPR"
+- query: "cotation du risque de credit d'une entreprise"
+  expect_source: "Banque de France"
