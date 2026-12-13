@@ -20,7 +20,7 @@ from ..domain.models import (
     Verdict,
 )
 from ..domain.rules import DecisionResult, classify_outcome
-from .ports import GuidelinePort, InsolvencyPort, ScreeningPort
+from .ports import FinancialsPort, GuidelinePort, InsolvencyPort, ScreeningPort
 
 REGISTRY_SOURCE = "recherche-entreprises"
 # The relevant EBA area for this agent (SME creditworthiness); used to retrieve cited passages.
@@ -39,6 +39,7 @@ def gather_factors(
     cp: Counterparty,
     insolvency: InsolvencyPort,
     screening: ScreeningPort,
+    financials: FinancialsPort | None = None,
 ) -> list[Factor]:
     registry_prov = Provenance(source=REGISTRY_SOURCE, ref=cp.siren)
     registry_factors = [
@@ -58,7 +59,31 @@ def gather_factors(
     ]
     collective = insolvency.collective_procedure(cp.siren)
     sanctions = screening.screen_entity(cp.name, {"siren": cp.siren})
-    return [*registry_factors, collective, sanctions]
+    factors = [*registry_factors, collective, sanctions]
+    extra = _financial_factor(cp, financials)
+    if extra is not None:
+        factors.append(extra)
+    return factors
+
+
+def _financial_factor(cp: Counterparty, financials: FinancialsPort | None) -> Factor | None:
+    """Optional, additive: derive a grounded financial_health factor from filed accounts, if any.
+
+    Negative equity -> a hard flag (legal distress signal). Absence of accounts does NOT abstain
+    (financial_health is not a required factor); it simply adds no factor."""
+    if financials is None:
+        return None
+    acc = financials.get_financials(cp.siren)
+    if acc is None:
+        return None
+    value = "negative_equity" if acc.equity_eur < 0 else "ok"
+    return Factor(
+        key=FactorKey.financial_health,
+        value=value,
+        outcome=classify_outcome(FactorKey.financial_health, value),
+        provenance=Provenance(source=acc.source, ref=f"{acc.siren}:FY{acc.fiscal_year}"),
+        fetched_at=acc.fetched_at,
+    )
 
 
 def explain(cp: Counterparty, result: DecisionResult) -> str:

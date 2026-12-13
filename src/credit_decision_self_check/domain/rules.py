@@ -39,7 +39,18 @@ FRESHNESS_DAYS: dict[FactorKey, int] = {
 
 MIN_AGE_DAYS = 365  # < 12 months -> ABSTAIN (insufficient trading history; not a hard flag)
 
-REQUIRED: frozenset[FactorKey] = frozenset(FactorKey)
+# The core factors a verdict always needs. financial_health is optional/additive (filed accounts are
+# not always available), so it is NOT required - its absence must not force an ABSTAIN.
+REQUIRED: frozenset[FactorKey] = frozenset(
+    {
+        FactorKey.existence,
+        FactorKey.activity_status,
+        FactorKey.age,
+        FactorKey.collective_procedure,
+        FactorKey.sanctions_pep,
+        FactorKey.identity,
+    }
+)
 
 
 class DecisionResult(BaseModel):
@@ -64,6 +75,9 @@ def classify_outcome(key: FactorKey, value: str) -> FactorOutcome:
         return FactorOutcome.neutral if value == "none" else FactorOutcome.blocking
     if key is FactorKey.sanctions_pep:
         return FactorOutcome.blocking if value.startswith("hit") else FactorOutcome.neutral
+    if key is FactorKey.financial_health:
+        # negative equity (capitaux propres negatifs) = a legal distress signal -> hard flag
+        return FactorOutcome.blocking if value == "negative_equity" else FactorOutcome.neutral
     if key is FactorKey.activity_status:
         if value == CompanyStatus.active.value:
             return FactorOutcome.neutral

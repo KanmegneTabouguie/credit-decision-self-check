@@ -10,7 +10,13 @@ from .application.advisory import AdvisoryLayer
 from .application.agent import AgentDecider
 from .application.autonomous import AutonomousCreditAgent
 from .application.deterministic import DeterministicAssessor
-from .application.ports import GuidelinePort, InsolvencyPort, RegistryPort, ScreeningPort
+from .application.ports import (
+    FinancialsPort,
+    GuidelinePort,
+    InsolvencyPort,
+    RegistryPort,
+    ScreeningPort,
+)
 from .domain.models import (
     AdvisoryOpinion,
     AgentOutcome,
@@ -21,7 +27,9 @@ from .domain.models import (
 from .infrastructure.audit import InMemoryAudit
 from .infrastructure.bodacc_http import HttpInsolvency
 from .infrastructure.clock import SystemClock
+from .infrastructure.financials_http import HttpFinancials
 from .infrastructure.fixtures import (
+    FixtureFinancials,
     FixtureInsolvency,
     FixtureRegistry,
     FixtureScreening,
@@ -60,18 +68,23 @@ def _build_guidelines(settings: Settings) -> GuidelinePort | None:
 
 def _build_ports(
     settings: Settings, clock: SystemClock
-) -> tuple[RegistryPort, InsolvencyPort, ScreeningPort]:
-    """Live open-data ports when CREDIT_LIVE is set (Recherche d'entreprises / BODACC / GLEIF).
-
-    Sanctions screening is a stub until #1 yente is wired, so a live GO requires that screen; else
-    fixtures (the offline gate)."""
+) -> tuple[RegistryPort, InsolvencyPort, ScreeningPort, FinancialsPort]:
+    """Live open-data ports when CREDIT_LIVE is set (Recherche d'entreprises / BODACC / GLEIF; INPI
+    filed accounts). Sanctions screening is a stub until #1 yente is wired, so a live GO requires
+    that screen; filed accounts need INPI creds (else None). Else fixtures (the offline gate)."""
     if settings.credit_live:
-        return HttpRegistry(clock), HttpInsolvency(clock), StubScreening(clock)
+        return (
+            HttpRegistry(clock),
+            HttpInsolvency(clock),
+            StubScreening(clock),
+            HttpFinancials(clock, settings.financials_url, settings.financials_token),
+        )
     data = load_fixture_data(DATA_PATH)
     return (
         FixtureRegistry(data, clock),
         FixtureInsolvency(data, clock),
         FixtureScreening(data, clock),
+        FixtureFinancials(data, clock),
     )
 
 
@@ -80,10 +93,12 @@ def build_assessor(settings: Settings | None = None) -> DeterministicAssessor | 
     clock = SystemClock()
     policy = load_credit_policy(POLICY_PATH)
     guidelines = _build_guidelines(settings)
-    registry, insolvency, screening = _build_ports(settings, clock)
+    registry, insolvency, screening, financials = _build_ports(settings, clock)
 
     if not settings.has_litellm:
-        return DeterministicAssessor(registry, insolvency, screening, clock, policy, guidelines)
+        return DeterministicAssessor(
+            registry, insolvency, screening, clock, policy, guidelines, financials
+        )
 
     llm = LiteLLMLlm(
         model=settings.litellm_model_tier,
@@ -108,6 +123,7 @@ def build_assessor(settings: Settings | None = None) -> DeterministicAssessor | 
         max_rounds=settings.reflexion_max_rounds,
         policy=policy,
         guidelines=guidelines,
+        financials=financials,
     )
 
 
@@ -165,13 +181,15 @@ def build_autonomous_agent(settings: Settings | None = None) -> AutonomousCredit
     settings = settings or Settings.from_env()
     clock = SystemClock()
     policy = load_credit_policy(POLICY_PATH)
-    registry, insolvency, screening = _build_ports(settings, clock)
+    registry, insolvency, screening, financials = _build_ports(settings, clock)
     llm = LiteLLMAgentLlm(
         model=settings.litellm_model_tier,
         base_url=settings.litellm_base_url,
         api_key=settings.litellm_api_key,
     )
-    shadow = DeterministicAssessor(registry, insolvency, screening, clock, policy)
+    shadow = DeterministicAssessor(
+        registry, insolvency, screening, clock, policy, financials=financials
+    )
     return AutonomousCreditAgent(
         registry=registry,
         insolvency=insolvency,

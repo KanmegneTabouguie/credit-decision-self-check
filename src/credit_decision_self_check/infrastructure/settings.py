@@ -30,6 +30,9 @@ class Settings:
     # live guideline RAG (pgvector). Empty -> guidelines disabled (offline gate cites nothing).
     database_url: str
     embed_model: str
+    # live filed-accounts (INPI/RNE). Empty -> no financial factor (fixtures used offline).
+    financials_url: str
+    financials_token: str
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -50,6 +53,8 @@ class Settings:
             agent_autonomous=_flag("AGENT_AUTONOMOUS"),
             database_url=os.getenv("DATABASE_URL", ""),
             embed_model=os.getenv("EMBED_MODEL", "embed"),
+            financials_url=os.getenv("FINANCIALS_URL", ""),
+            financials_token=os.getenv("FINANCIALS_TOKEN", ""),
         )
 
     @property

@@ -26,6 +26,7 @@ from credit_decision_self_check.domain.models import (
 from credit_decision_self_check.infrastructure.audit import InMemoryAudit
 from credit_decision_self_check.infrastructure.clock import FixedClock
 from credit_decision_self_check.infrastructure.fixtures import (
+    FixtureFinancials,
     FixtureInsolvency,
     FixtureRegistry,
     FixtureScreening,
@@ -75,6 +76,7 @@ def build_assessor(clock: ClockPort = EVAL_CLOCK) -> DeterministicAssessor:
         screening=FixtureScreening(data, clock),
         clock=clock,
         policy=load_credit_policy(POLICY_PATH),
+        financials=FixtureFinancials(data, clock),
     )
 
 

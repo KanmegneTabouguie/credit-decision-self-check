@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from credit_decision_self_check.domain.models import AssessmentRequest, FactorKey, Verdict
-from credit_decision_self_check.domain.rules import grounded
+from credit_decision_self_check.domain.rules import REQUIRED, grounded
 from evals.config import build_assessor
 
 
@@ -13,7 +13,7 @@ def test_go_is_grounded_and_cited() -> None:
     assert a.verdict is Verdict.GO
     assert a.counterparty is not None
     assert grounded(a) is True
-    assert len(a.factors) == len(set(FactorKey))  # every required factor gathered
+    assert {f.key for f in a.factors} == REQUIRED  # all required gathered (ACME files no accounts)
     assert all(f.provenance.source for f in a.factors)
 
 

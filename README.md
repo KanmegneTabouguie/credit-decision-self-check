@@ -32,8 +32,9 @@ Bilingual write-up (how and why): blog [FR](https://kanmegnetabouguie.github.io/
 - **No invented factor, no unsupported affirmative.** Every factor is a **data-port value or a pure
   domain rule** over them; the default verdict comes from `domain/rules.py:decide`, never the model.
 - **Hard red flags always gate in code.** An active collective procedure (BODACC), a sanctions/PEP
-  hit, or a ceased/struck-off identity force `NO_GO`, unconditionally. An excluded sector
-  (`credit_policy.json`) is a policy `NO_GO`.
+  hit, a ceased/struck-off identity, or **negative equity** from filed accounts (INPI/RNE, a legal
+  distress signal) force `NO_GO`, unconditionally. An excluded sector (`credit_policy.json`) is a
+  policy `NO_GO`. Filed accounts are optional/additive: their absence never forces an ABSTAIN.
 - **Abstain / refer to a human is first-class.** Too young (`< 12m`), stale evidence (per-source
   freshness), ambiguous or unresolved -> `ABSTAIN`.
 - **The deterministic pipeline is the source of truth.** A no-LLM `DeterministicAssessor` produces the

@@ -10,7 +10,14 @@ from __future__ import annotations
 from ..domain.models import Assessment, AssessmentRequest, CreditPolicy
 from ..domain.rules import DEFAULT_POLICY, decide
 from . import engine
-from .ports import ClockPort, GuidelinePort, InsolvencyPort, RegistryPort, ScreeningPort
+from .ports import (
+    ClockPort,
+    FinancialsPort,
+    GuidelinePort,
+    InsolvencyPort,
+    RegistryPort,
+    ScreeningPort,
+)
 
 
 class DeterministicAssessor:
@@ -22,6 +29,7 @@ class DeterministicAssessor:
         clock: ClockPort,
         policy: CreditPolicy = DEFAULT_POLICY,
         guidelines: GuidelinePort | None = None,
+        financials: FinancialsPort | None = None,
     ) -> None:
         self._registry = registry
         self._insolvency = insolvency
@@ -29,6 +37,7 @@ class DeterministicAssessor:
         self._clock = clock
         self._policy = policy
         self._guidelines = guidelines
+        self._financials = financials
 
     def assess(self, request: AssessmentRequest) -> Assessment:
         now = self._clock.now()
@@ -36,7 +45,7 @@ class DeterministicAssessor:
         if resolution.counterparty is None:
             return engine.abstain_unresolved(request, resolution.ambiguous)
         cp = resolution.counterparty
-        factors = engine.gather_factors(cp, self._insolvency, self._screening)
+        factors = engine.gather_factors(cp, self._insolvency, self._screening, self._financials)
         result = decide(cp, factors, now, self._policy)
         cited = engine.retrieve_guidelines(self._guidelines)
         explanation = engine.explain(cp, result)

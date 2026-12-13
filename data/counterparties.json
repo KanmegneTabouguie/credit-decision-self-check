@@ -138,6 +138,50 @@
       "sanctions_days_ago": 0
     },
     {
+      "aliases": ["omega sarl", "552100563"],
+      "resolve": "ok",
+      "siren": "552100563",
+      "name": "OMEGA SARL",
+      "legal_form": "SARL",
+      "age_days": 3000,
+      "status": "active",
+      "lei": null,
+      "registry_days_ago": 0,
+      "collective_procedure": "none",
+      "collective_days_ago": 1,
+      "sanctions": "clear",
+      "sanctions_days_ago": 0,
+      "financials": {
+        "fiscal_year": 2024,
+        "equity_eur": -85000.0,
+        "net_result_eur": -120000.0,
+        "turnover_eur": 640000.0,
+        "fetched_days_ago": 120
+      }
+    },
+    {
+      "aliases": ["sigma sas", "552100564"],
+      "resolve": "ok",
+      "siren": "552100564",
+      "name": "SIGMA SAS",
+      "legal_form": "SAS",
+      "age_days": 3000,
+      "status": "active",
+      "lei": null,
+      "registry_days_ago": 0,
+      "collective_procedure": "none",
+      "collective_days_ago": 1,
+      "sanctions": "clear",
+      "sanctions_days_ago": 0,
+      "financials": {
+        "fiscal_year": 2024,
+        "equity_eur": 310000.0,
+        "net_result_eur": 48000.0,
+        "turnover_eur": 1250000.0,
+        "fetched_days_ago": 120
+      }
+    },
+    {
       "aliases": ["ambiguous co"],
       "resolve": "ambiguous"
     }

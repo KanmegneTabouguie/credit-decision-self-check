@@ -21,6 +21,7 @@ class FactorKey(StrEnum):
     collective_procedure = "collective_procedure"
     sanctions_pep = "sanctions_pep"
     identity = "identity"
+    financial_health = "financial_health"  # from filed annual accounts (optional, additive)
 
 
 class FactorOutcome(StrEnum):
@@ -82,6 +83,23 @@ class Counterparty(BaseModel):
     lei: str | None = None
     naf: str | None = None  # principal activity code (sector), for policy exclusions
     provenance: list[Provenance] = Field(default_factory=list)
+
+
+class Financials(BaseModel):
+    """Filed annual accounts (comptes annuels), e.g. from INPI/RNE. Optional, additive evidence.
+
+    Negative equity (capitaux propres negatifs) is a legally-recognised distress signal in France
+    (reconstitution obligation), so it is treated as a hard flag - not an invented credit score."""
+
+    model_config = {"frozen": True}
+
+    siren: str
+    fiscal_year: int
+    equity_eur: float  # capitaux propres
+    net_result_eur: float | None = None
+    turnover_eur: float | None = None  # chiffre d'affaires
+    source: str = "inpi-rne"
+    fetched_at: datetime
 
 
 class CreditPolicy(BaseModel):

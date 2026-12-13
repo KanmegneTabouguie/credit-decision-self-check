@@ -19,6 +19,7 @@ from ..domain.models import (
     AuditRecord,
     Critique,
     Factor,
+    Financials,
     GuidelineSnippet,
     Resolution,
 )
@@ -40,6 +41,12 @@ class ScreeningPort(Protocol):
     """Sanctions / PEP screening (reuses #1 screen_entity: yente + OpenSanctions)."""
 
     def screen_entity(self, name: str, extra: dict[str, str]) -> Factor: ...
+
+
+class FinancialsPort(Protocol):
+    """Filed annual accounts (comptes annuels) from INPI/RNE. Optional: None when none are filed."""
+
+    def get_financials(self, siren: str) -> Financials | None: ...
 
 
 class ClockPort(Protocol):

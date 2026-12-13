@@ -17,6 +17,7 @@ from ..domain.models import (
     Counterparty,
     Factor,
     FactorKey,
+    Financials,
     Provenance,
     Resolution,
 )
@@ -94,5 +95,23 @@ class FixtureScreening(_FixtureBase):
             value=value,
             outcome=classify_outcome(FactorKey.sanctions_pep, value),
             provenance=Provenance(source=_SCREEN_SOURCE, ref=name),
+            fetched_at=fetched_at,
+        )
+
+
+class FixtureFinancials(_FixtureBase):
+    def get_financials(self, siren: str) -> Financials | None:
+        record = self._by_siren.get(siren)
+        fin = record.get("financials") if record else None
+        if not fin:  # most fixtures file no accounts -> no factor (not an abstain)
+            return None
+        fetched_at = self._clock.now() - timedelta(days=int(fin.get("fetched_days_ago", 120)))
+        return Financials(
+            siren=siren,
+            fiscal_year=int(fin["fiscal_year"]),
+            equity_eur=float(fin["equity_eur"]),
+            net_result_eur=fin.get("net_result_eur"),
+            turnover_eur=fin.get("turnover_eur"),
+            source="inpi-rne",
             fetched_at=fetched_at,
         )

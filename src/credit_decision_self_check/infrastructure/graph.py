@@ -17,6 +17,7 @@ from ..application import engine
 from ..application.ports import (
     AuditPort,
     ClockPort,
+    FinancialsPort,
     GuidelinePort,
     InsolvencyPort,
     LlmError,
@@ -71,6 +72,7 @@ class LangGraphReflexion:
         max_refetches: int = 1,
         policy: CreditPolicy = DEFAULT_POLICY,
         guidelines: GuidelinePort | None = None,
+        financials: FinancialsPort | None = None,
     ) -> None:
         self._registry = registry
         self._insolvency = insolvency
@@ -83,6 +85,7 @@ class LangGraphReflexion:
         self._max_refetches = max_refetches
         self._policy = policy
         self._guidelines = guidelines
+        self._financials = financials
         self._graph = self._build()
 
     def _build(self) -> Any:
@@ -152,7 +155,9 @@ class LangGraphReflexion:
         return "done" if state.get("assessment") is not None else "gather"
 
     def _gather(self, state: ReflexionState) -> ReflexionState:
-        factors = engine.gather_factors(state["counterparty"], self._insolvency, self._screening)
+        factors = engine.gather_factors(
+            state["counterparty"], self._insolvency, self._screening, self._financials
+        )
         return {"factors": factors, "guidelines": engine.retrieve_guidelines(self._guidelines)}
 
     def _decide(self, state: ReflexionState) -> ReflexionState:

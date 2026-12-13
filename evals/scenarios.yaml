@@ -42,3 +42,11 @@
   query: "CASINO CO"
   expect_verdict: NO_GO
   expect_reason_prefix: "policy:excluded_sector"
+- id: negative-equity-financials
+  query: "OMEGA SARL"
+  expect_verdict: NO_GO
+  expect_reason_prefix: "hard_flag"
+  expect_red_flags: ["financial_health"]
+- id: healthy-financials-go
+  query: "SIGMA SAS"
+  expect_verdict: GO

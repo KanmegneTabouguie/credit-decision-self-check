@@ -25,7 +25,9 @@ Competency tracker. A level moves only on evidence (a passed exercise or assessm
 | Langfuse spans (one project; each call once) | Working | `infrastructure/langfuse_trace.py` (`NoopTrace` default, spans only), `settings.py`; live-validated (the Reflexion runs this session emitted spans to the dedicated #5 project) |
 | Langfuse model-quality dataset run (concern eval) | Partial | `evals/concern.py` (`run_experiment`), `tests/test_concern.py` (scoring math offline); `sync_and_run_langfuse` is opt-in/online, not run in CI |
 | Prompt-registry Langfuse mirror (idempotent upsert) | Partial | `scripts/sync_prompts.py`, `prompts.py::langfuse_payloads`, `tests/test_prompts.py` (payload shape); the upsert itself needs a live Langfuse |
-| Sanctions/PEP live screening (reuse #1 yente) | Not started | `infrastructure/screening.py` is `StubScreening` (cannot clear -> ABSTAIN); the live `ScreeningPort` onto #1 `screen_entity` is designed (AD10) but not wired |
+| Financial factor from filed accounts (INPI/RNE, additive, grounded) | Working | `domain/models.py` (`Financials`, `FactorKey.financial_health`), `domain/rules.py` (negative equity -> hard flag; `REQUIRED` excludes it), `application/engine.py` (`_financial_factor`), `infrastructure/fixtures.py` (`FixtureFinancials`), `tests/test_financials.py`, eval scenarios OMEGA/SIGMA; verdict change validated (AD19) |
+| Live INPI financials adapter (comptes annuels) | Partial | `infrastructure/financials_http.py` (`HttpFinancials`, fail-safe None without creds); online/opt-in, not live-validated (no INPI token) |
+| Sanctions/PEP live screening (reuse #1 yente) | Not started | `infrastructure/screening.py` is `StubScreening` (cannot clear -> ABSTAIN); `#1` exposes no running `screen_entity`; the `ScreeningPort` seam is ready (AD10) |
 | Streamlit UI + HumanDecision capture | Partial | `streamlit_app.py` present and runs (captured in the blog proof); `HumanDecision` model exists in `domain/models.py` but the record path is not exercised by a test |
 
 ## Next to practice
