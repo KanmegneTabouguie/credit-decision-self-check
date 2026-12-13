@@ -70,9 +70,12 @@ scripts/         sync_prompts.py (prompt registry -> Langfuse mirror)
 
 ## Docs
 - BMAD (bilingual): [project-brief](docs/project-brief.md) · [prd](docs/prd.md) ([fr](docs/prd.fr.md)) ·
-  [architecture](docs/architecture.md) ([fr](docs/architecture.fr.md)) (ADRs AD1-AD16) ·
+  [architecture](docs/architecture.md) ([fr](docs/architecture.fr.md)) (ADRs AD1-AD19) ·
   [lld](docs/lld.md) · [stories](docs/stories.md) ([fr](docs/stories.fr.md)) ·
   [evaluation](docs/evaluation.md).
+- Knowledge base (the 7-document guideline corpus + how the agent uses it):
+  [knowledge-base](docs/knowledge-base.md) ([fr](docs/knowledge-base.fr.md)); system-design flow in
+  architecture.md section 3b.
 - Learning (knowledge transfer tied to the real code): [docs/learning/](docs/learning/index.md) -
   concepts (Reflexion, grounding/abstention, the autonomy ladder, policy + guidelines, two-homes eval,
   prompt management, observability, FinOps) and missions MISSION-001..004.

@@ -37,6 +37,9 @@ controls make giving it authority a defensible, reversible decision in an EU-AI-
 - BMAD docs: [project-brief](../project-brief.md) · [prd](../prd.md) ([fr](../prd.fr.md)) ·
   [architecture](../architecture.md) ([fr](../architecture.fr.md)) · [lld](../lld.md) ·
   [stories](../stories.md) ([fr](../stories.fr.md)) · [evaluation](../evaluation.md).
+- Knowledge base (the guideline corpus + how the agent uses it):
+  [knowledge-base](../knowledge-base.md) ([fr](../knowledge-base.fr.md)); system-design flow in
+  [architecture.md](../architecture.md) section 3b.
 - Workflow vs Agent (the canonical cross-project lesson, and why LangGraph not LangChain): lives in #2,
   [docs/learning/concepts/workflow-vs-agent.md](https://github.com/KanmegneTabouguie/quote-assistant/blob/main/docs/learning/concepts/workflow-vs-agent.md).
   #5 is the first project to deliberately ship both sides of that distinction: a code-decides workflow

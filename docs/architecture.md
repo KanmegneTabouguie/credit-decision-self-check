@@ -44,13 +44,50 @@ are separate from pure domain rules**: the rules are domain code the use-case ca
   threshold; freshness threshold; `GO`/`NO_GO`/`ABSTAIN` mapping; grounding = every factor traces to a
   data-port value or a rule over them) as pure, testable functions.
 - **application/:** **data-ports** (`RegistryPort`: resolve + status/age; `InsolvencyPort`: BODACC
-  collective procedures; `LeiPort`: GLEIF; `SirenePort`; `ScreeningPort`: #1 `screen_entity`) + infra
+  collective procedures; `LeiPort`: GLEIF; `SirenePort`; `ScreeningPort`: #1 `screen_entity`;
+  `FinancialsPort`: INPI/RNE filed accounts; `GuidelinePort`: cited guideline retrieval) + infra
   ports (`LlmPort` draft/critique/advise, `ClockPort`, `TracePort`, `AuditPort`) + the `AssessCredit`
   use-case (resolve -> gather -> **decide (code)** -> draft -> **reflexion loop** -> [advisory] -> emit)
   + a **no-LLM `DeterministicAssessor`** reference for the equivalence test.
 - **infrastructure/:** LangGraph **Reflexion graph**; LiteLLM adapter (draft + critique + advise,
   temp 0); **fixture ports** (the offline gate) and **live HTTP adapters** (Recherche d'entreprises /
-  BODACC / GLEIF / SIRENE); a `ScreeningPort` adapter onto #1; Langfuse tracer; an **audit-log store**.
+  BODACC / GLEIF / SIRENE; INPI/RNE filed accounts, fail-safe); a `ScreeningPort` adapter onto #1; the
+  **guideline RAG** adapter (LangChain PGVector over pgvector, behind `GuidelinePort`, AD17); Langfuse
+  tracer; an **audit-log store**. The KB corpus is built out-of-band by a **Dagster ingestion pipeline**
+  (`pipelines/`, AD18) - see 3b.
+
+## 3b. Knowledge base (RAG) + ingestion pipeline
+
+Two separate flows. The **ingestion pipeline** (offline, out-of-band) builds the corpus; the **agent**
+reads it at assessment time, cited-only. The full catalogue of documents and their use is in
+[knowledge-base.md](knowledge-base.md) ([fr](knowledge-base.fr.md)).
+
+```mermaid
+flowchart LR
+  subgraph Ingest["Ingestion - Dagster pipeline (pipelines/, AD18)"]
+    R2[(R2: guideline PDFs)] --> SP[source_pdf]
+    SP --> DC[document_chunks<br/>parse / clean / chunk / filter / id]
+    DC --> PI[pgvector_index<br/>per-doc refresh + embed + upsert]
+    GW1[LiteLLM gateway: embed] --> PI
+    PI --> PG[(pgvector<br/>cdsc / eba_guidelines)]
+    CHK[asset check:<br/>chunks_cite_known_sources] -.-> PI
+    SENS[R2 sensor:<br/>auto-refresh on change] -.-> SP
+  end
+  subgraph Agent["Assessment (runtime)"]
+    Q[GUIDELINE_QUERY] --> RET[GuidelinePort:<br/>LangChain PGVector top-k]
+    PG --> RET
+    GW2[LiteLLM gateway: embed] --> RET
+    RET --> AS[Assessment.guidelines<br/>cited only - never changes the verdict]
+  end
+```
+
+- **Cited-only (the rail):** retrieved snippets are attached to the assessment and the draft cites them;
+  they are never passed to `rules.decide`. Verdict is identical with or without them (AD17).
+- **Offline/CI:** no `DATABASE_URL` -> `GuidelinePort` is absent -> nothing cited; the deterministic
+  gate needs neither pgvector nor the gateway. Live retrieval is an opt-in `online` test.
+- **Corpus:** seven EBA/EU/FR guideline documents (see [knowledge-base.md](knowledge-base.md)).
+- **Maintenance:** add a document = PDF in R2 + a partition key in `pipelines/kb_ingest/documents.py`;
+  the asset check gates provenance and the R2 sensor automates refresh.
 
 ## 4. The Reflexion graph (decide in code, critique the explanation)
 
@@ -81,7 +118,7 @@ stateDiagram-v2
 | Node | Responsibility | Port |
 |------|----------------|------|
 | **Resolve** (code) | resolve the counterparty (SIREN/name -> legal unit); unresolved/ambiguous -> `ABSTAIN` | `RegistryPort` + `SirenePort` |
-| **Gather** (code) | fetch factors: existence/status/age (registry), **collective procedure** (BODACC), **LEI** (GLEIF), **sanctions/PEP** (`screen_entity`); each factor carries `provenance` + `fetched-at`; "now" via `ClockPort` | `RegistryPort` + `InsolvencyPort` + `LeiPort` + `ScreeningPort` + `ClockPort` |
+| **Gather** (code) | fetch factors: existence/status/age (registry), **collective procedure** (BODACC), **LEI** (GLEIF), **sanctions/PEP** (`screen_entity`), **financial_health** from filed accounts (INPI/RNE, optional/additive); each factor carries `provenance` + `fetched-at`; also retrieves cited **guideline** snippets (RAG, 3b); "now" via `ClockPort` | `RegistryPort` + `InsolvencyPort` + `LeiPort` + `ScreeningPort` + `FinancialsPort` + `GuidelinePort` + `ClockPort` |
 | **Decide** (code rail) | pure rules -> `GO`/`NO_GO`/`ABSTAIN`: **hard flags force `NO_GO`**; age `< 12m` / stale / conflicting -> `ABSTAIN`; else `GO` (eligible for review). The model does not decide | domain |
 | **Draft** | the LLM **explains** the verdict, citing factor provenance; **no arithmetic, no verdict choice** | `LlmPort` |
 | **Reflect** (bounded) | the LLM critiques its **own draft**: is every stated factor sourced, was a gathered signal ignored, is any fact stale? Gap -> **Refetch** or **Abstain**; never upgrade | `LlmPort` |

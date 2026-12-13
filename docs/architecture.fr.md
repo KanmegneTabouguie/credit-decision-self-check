@@ -46,13 +46,49 @@ des « outils ».
   valeur de data-port ou une règle sur celles-ci) en fonctions pures testables.
 - **application/ :** **data-ports** (`RegistryPort` : résolution + statut/âge ; `InsolvencyPort` :
   procédures collectives BODACC ; `LeiPort` : GLEIF ; `SirenePort` ; `ScreeningPort` : `screen_entity`
-  de #1) + ports infra (`LlmPort` draft/critique/advise, `ClockPort`, `TracePort`, `AuditPort`) + le
+  de #1 ; `FinancialsPort` : comptes annuels INPI/RNE ; `GuidelinePort` : récupération de guidelines
+  citées) + ports infra (`LlmPort` draft/critique/advise, `ClockPort`, `TracePort`, `AuditPort`) + le
   use-case `AssessCredit` (resolve -> gather -> **decide (code)** -> draft -> **boucle reflexion** ->
   [consultatif] -> emit) + une référence **`DeterministicAssessor` sans LLM** pour le test d'équivalence.
 - **infrastructure/ :** **graphe Reflexion LangGraph** ; adaptateur LiteLLM (draft + critique + advise,
   temp 0) ; **ports fixtures** (le gate offline) et **adaptateurs HTTP live** (Recherche d'entreprises /
-  BODACC / GLEIF / SIRENE) ; un adaptateur `ScreeningPort` sur #1 ; traceur Langfuse ; un **store de log
-  d'audit**.
+  BODACC / GLEIF / SIRENE ; comptes annuels INPI/RNE, fail-safe) ; un adaptateur `ScreeningPort` sur #1 ;
+  l'adaptateur **RAG guidelines** (LangChain PGVector sur pgvector, derrière `GuidelinePort`, AD17) ;
+  traceur Langfuse ; un **store de log d'audit**. Le corpus KB est construit hors-bande par un
+  **pipeline d'ingestion Dagster** (`pipelines/`, AD18) - voir 3b.
+
+## 3b. Base de connaissances (RAG) + pipeline d'ingestion
+
+Deux flux séparés. Le **pipeline d'ingestion** (offline, hors-bande) construit le corpus ; l'**agent**
+le lit au moment de l'évaluation, cité uniquement. Le catalogue complet des documents et leur usage est
+dans [knowledge-base.fr.md](knowledge-base.fr.md) ([en](knowledge-base.md)).
+
+```mermaid
+flowchart LR
+  subgraph Ingest["Ingestion - pipeline Dagster (pipelines/, AD18)"]
+    R2[(R2 : PDF guidelines)] --> SP[source_pdf]
+    SP --> DC[document_chunks<br/>parse / clean / chunk / filtre / id]
+    DC --> PI[pgvector_index<br/>refresh par doc + embed + upsert]
+    GW1[gateway LiteLLM : embed] --> PI
+    PI --> PG[(pgvector<br/>cdsc / eba_guidelines)]
+    CHK[asset check :<br/>chunks_cite_known_sources] -.-> PI
+    SENS[sensor R2 :<br/>refresh auto au changement] -.-> SP
+  end
+  subgraph Agent["Évaluation (runtime)"]
+    Q[GUIDELINE_QUERY] --> RET[GuidelinePort :<br/>LangChain PGVector top-k]
+    PG --> RET
+    GW2[gateway LiteLLM : embed] --> RET
+    RET --> AS[Assessment.guidelines<br/>cité uniquement - ne change jamais le verdict]
+  end
+```
+
+- **Cité uniquement (le rail) :** les passages récupérés sont attachés à l'évaluation et le brouillon
+  les cite ; jamais passés à `rules.decide`. Verdict identique avec ou sans (AD17).
+- **Offline/CI :** sans `DATABASE_URL`, `GuidelinePort` est absent -> rien n'est cité ; le gate
+  déterministe n'a besoin ni de pgvector ni de la gateway. La récupération live est un test `online`.
+- **Corpus :** sept documents de guidelines EBA/UE/FR (voir [knowledge-base.fr.md](knowledge-base.fr.md)).
+- **Maintenance :** ajouter un document = PDF dans le R2 + une clé de partition dans
+  `pipelines/kb_ingest/documents.py` ; l'asset check garde la provenance et le sensor R2 automatise.
 
 ## 4. Le graphe Reflexion (décider dans le code, critiquer l'explication)
 
@@ -84,7 +120,7 @@ stateDiagram-v2
 | Nœud | Responsabilité | Port |
 |------|----------------|------|
 | **Resolve** (code) | résout la contrepartie (SIREN/nom -> unité légale) ; non résolue/ambiguë -> `ABSTAIN` | `RegistryPort` + `SirenePort` |
-| **Gather** (code) | récupère les facteurs : existence/statut/âge (registre), **procédure collective** (BODACC), **LEI** (GLEIF), **sanctions/PEP** (`screen_entity`) ; chaque facteur porte `provenance` + `fetched-at` ; « maintenant » via `ClockPort` | `RegistryPort` + `InsolvencyPort` + `LeiPort` + `ScreeningPort` + `ClockPort` |
+| **Gather** (code) | récupère les facteurs : existence/statut/âge (registre), **procédure collective** (BODACC), **LEI** (GLEIF), **sanctions/PEP** (`screen_entity`), **financial_health** depuis les comptes annuels (INPI/RNE, optionnel/additif) ; chaque facteur porte `provenance` + `fetched-at` ; récupère aussi des **guidelines** citées (RAG, 3b) ; « maintenant » via `ClockPort` | `RegistryPort` + `InsolvencyPort` + `LeiPort` + `ScreeningPort` + `FinancialsPort` + `GuidelinePort` + `ClockPort` |
 | **Decide** (rail code) | règles pures -> `GO`/`NO_GO`/`ABSTAIN` : **les hard flags forcent `NO_GO`** ; âge `< 12m` / périmé / contradictoire -> `ABSTAIN` ; sinon `GO` (éligible revue). Le modèle ne décide pas | domaine |
 | **Draft** | le LLM **explique** le verdict en citant la provenance ; **aucun calcul, aucun choix de verdict** | `LlmPort` |
 | **Reflect** (borné) | le LLM critique son **propre brouillon** : chaque facteur affirmé est-il sourcé, un signal rassemblé a-t-il été ignoré, une donnée est-elle périmée ? Manque -> **Refetch** ou **Abstain** ; jamais surclasser | `LlmPort` |
