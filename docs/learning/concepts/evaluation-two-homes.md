@@ -31,7 +31,14 @@ The split that keeps CI honest: the *scoring math* is a pure function tested off
 (`evals/scorers.py::concern_agreement`, exercised by `tests/test_concern.py`), while only the
 *Langfuse sync + run* needs the account and network (`evals/concern.py::sync_and_run_langfuse`,
 invoked by `uv run --extra trace python -m evals.concern`). The dataset upsert uses a stable item `id`
-so re-runs do not duplicate items.
+so re-runs do not duplicate items (Langfuse enforces ids unique **per project across datasets**, so a
+dataset is cleaned by deleting orphan items, not by renaming). Live-validated: the `concern-baseline`
+experiment ran on the dedicated #5 project over the clean 6-item dataset.
+
+A second home-2 eval covers the **RAG retrieval quality** (does the right guideline come back?):
+`evals/retrieval.yaml` maps targeted queries to the expected guideline, `evals/retrieval.py` runs
+top-k against pgvector and computes **Recall@K** (`scorers.retrieval_hit_at_k` is the pure, offline
+scorer). Live-validated: **Recall@3 = 1.00** over 7 queries across the seven documents.
 
 ## The single source of truth is Git
 
