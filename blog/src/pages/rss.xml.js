@@ -10,10 +10,8 @@ export function GET(context) {
     site: context.site,
     items: [
       {
-        title:
-          "J'ai laissé un modèle décider un crédit tout seul, puis j'ai construit les garde-fous qui rendent ça défendable",
-        description:
-          "Un pré-examen de crédit TPE-PME sur de vraies données publiques françaises (Recherche d'entreprises, BODACC, GLEIF, comptes annuels INPI). Le code décide (drapeaux durs incl. capitaux propres négatifs) ; une KB de 7 guidelines sur pgvector (ingérée par un pipeline Dagster, Recall@3 = 1.00) est citée seulement ; en option le modèle décide vraiment, encadré par un plancher sanctions, un shadow déterministe et un kill-switch.",
+        title: "Vérifier une décision de crédit et expliquer ses limites",
+        description: "Des règles explicites, une explication relue par le modèle et une expérience d’autonomie comparée à une référence.",
         pubDate: new Date('2026-12-13'),
         link: '/credit-decision-self-check/',
         categories: ['ai', 'credit', 'eu-ai-act', 'reflexion', 'langgraph'],

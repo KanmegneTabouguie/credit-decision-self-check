@@ -1,27 +1,105 @@
 ---
 layout: ../../layouts/Post.astro
-title: "I let a model decide a credit on its own, then built the guardrails that make it defensible"
-description: "An SME credit pre-check on real French open data. By default, code decides and every factor is sourced. Optionally, the model genuinely decides - wrapped in a sanctions legal floor, a deterministic shadow and a kill-switch. The honest finding: on a real run the model diverged, and the shadow caught it."
+title: "Checking credit decisions and explaining their limits"
+description: "Explicit rules, a model-reviewed explanation and an autonomy experiment compared with a reference."
 ---
-
-<p class="tag">AI Engineering</p> <p class="tag">Credit & compliance</p> <p class="tag">EU AI Act</p>
-
-# I let a model decide a credit on its own, then built the guardrails that make it defensible
 
 <p class="lead">Project #5 is the first on my roadmap where the model genuinely decides. Credit is a
 "high-risk" use under the EU AI Act, so I did not forbid autonomy: I wrapped it. The lesson: you do
 not make a model safe by trusting it, you make it safe by assuming it will be wrong.</p>
 
-## The problem, in one sentence
+## Project overview
+
+### The problem, in one sentence
 
 From a counterparty (SIREN or name) and a requested exposure, produce a **grounded, cited** credit
 pre-check: `GO` (eligible for human review), `NO_GO` (hard red flag) or `ABSTAIN` (insufficient
 evidence, refer to a human) - on real open data (Recherche d'entreprises, BODACC, GLEIF, INPI filed
 accounts) and **without ever inventing a factor**.
 
-## The app, for real
+### The app, for real
 
 ![The app: OMEGA SARL -> NO-GO, red flag financial_health=negative_equity (INPI filed accounts), every factor sourced, and the mandatory human decision](/credit-decision-self-check/proof/streamlit.png)
+
+## System architecture
+
+The engine combines available factors with credit rules. In the default path the model drafts an explanation. The optional knowledge base supplies citations.
+
+[Design document](https://github.com/KanmegneTabouguie/credit-decision-self-check/blob/main/docs/architecture.md)
+
+<div id="architecture-explorer"></div>
+
+### Interfaces and dependencies
+
+| Interface | Adapter | Related example |
+|---|---|---|
+| `RegistryPort` | `HttpRegistry` | `FixtureRegistry` |
+| `GuidelinePort` | `LangChain` | `pgvector` |
+| `AuditPort` | `InMemoryAudit` | `AuditRecord` |
+
+[Follow the workflow](#arch-workflow) · [View the sequence](#arch-sequence)
+
+## Architecture decisions
+
+<div id="decisions"></div>
+
+[Project references](https://github.com/KanmegneTabouguie/credit-decision-self-check/blob/main/docs/architecture.md)
+
+<details><summary>Credit rules</summary>
+
+Explicit rules make exclusions testable. Policy changes require updated references.
+
+[Inspect code](https://github.com/KanmegneTabouguie/credit-decision-self-check/blob/main/src/credit_decision_self_check/domain/rules.py)
+
+</details>
+
+<details><summary>Python baseline</summary>
+
+A model-free calculation gives a repeatable reference. It cannot assess writing quality.
+
+[Inspect code](https://github.com/KanmegneTabouguie/credit-decision-self-check/blob/main/src/credit_decision_self_check/application/deterministic.py)
+
+</details>
+
+<details><summary>Reflexion</summary>
+
+Critique can expose missing evidence. It adds calls and may lead to abstention.
+
+[Inspect code](https://github.com/KanmegneTabouguie/credit-decision-self-check/blob/main/src/credit_decision_self_check/infrastructure/graph.py)
+
+</details>
+
+<details><summary>Retrieval</summary>
+
+The index provides passages to cite. Its usefulness depends on ingestion and recall of expected sources.
+
+[Inspect code](https://github.com/KanmegneTabouguie/credit-decision-self-check/blob/main/src/credit_decision_self_check/infrastructure/langchain_guidelines.py)
+
+</details>
+
+<details><summary>Routing</summary>
+
+Concern can route a file to a person. Fixed-concern scenarios isolate this rule from the model.
+
+[Inspect code](https://github.com/KanmegneTabouguie/credit-decision-self-check/blob/main/src/credit_decision_self_check/application/agent.py)
+
+</details>
+
+<details><summary>Autonomous mode</summary>
+
+Explicit activation permits comparing a model verdict with the baseline. The paths may disagree.
+
+[Inspect code](https://github.com/KanmegneTabouguie/credit-decision-self-check/blob/main/src/credit_decision_self_check/application/autonomous.py)
+
+</details>
+
+<details><summary>Audit</summary>
+
+An in-memory audit simplifies tests. Durable retention requires persistent storage.
+
+[Inspect code](https://github.com/KanmegneTabouguie/credit-decision-self-check/blob/main/src/credit_decision_self_check/infrastructure/audit.py)
+
+</details>
 
 ## By default: a deterministic workflow, code decides
 
@@ -34,7 +112,7 @@ excluded sector, and - from **INPI filed accounts** - **negative equity** (a dis
 recognised in French law, not an invented score). A missing financial factor never forces an ABSTAIN:
 it is additive.
 
-<div class="card">
+<div class="card" data-label="Key insight">
 
 **Reflexion can never upgrade a verdict.** The model drafts and **self-critiques** the explanation
 (draft -> critique -> revise, bounded). But because the verdict is recomputed by code every round, the
@@ -43,14 +121,6 @@ equivalence gate proves it: graph verdict == no-LLM pipeline.
 
 </div>
 
-## The proof, measured
-
-![Metrics: 27 golden cases gating CI, 80 offline tests, 0 unsupported affirmatives, 1 of 3 autonomous runs diverged (the shadow caught it), a 7-document KB on pgvector with Recall@3 = 1.00, and the code verdict now including negative equity](/credit-decision-self-check/proof/metrics-card.png)
-
-The verdict is **identical** across the pipeline, the single pass and Reflexion (that is the
-equivalence gate). So **Reflexion buys nothing on the decision**: its cost (195 -> 432 -> 669 tokens)
-is a **quality bet** on the explanation, not a decision bet.
-
 ## Like an analyst: it consults guidelines (cited-only)
 
 A real analyst does not just read data, they consult the regulator's guidelines. So the agent has a
@@ -58,7 +128,7 @@ A real analyst does not just read data, they consult the regulator's guidelines.
 EU AI Act; an ACPR notice and the Banque de France rating code) - a **real pgvector store**, queried
 by semantic top-k.
 
-<div class="card">
+<div class="card" data-label="Key insight">
 
 **This is the one place I reached for LangChain, deliberately.** My framework rule is "the lowest layer
 that works": for orchestration LangGraph suffices (I skipped LangChain on #2/#3/#4). But for **real
@@ -70,24 +140,50 @@ above all: **cited-only** - the guidelines never touch the verdict.
 
 </div>
 
-## The flip: the roadmap's first genuine agent
+## Measured results
+
+The two test_eval.py suites check verdicts and routing. Seven retrieval questions and six qualitative assessment examples belong to separate datasets.
+
+<figure class="chart"><b>Prompt cost on ACME SAS</b>
+<div>Python<span><i style="width:0.0%"></i></span><strong>0</strong></div>
+<div>Draft<span><i style="width:29.1%"></i></span><strong>195</strong></div>
+<div>+1<span><i style="width:64.6%"></i></span><strong>432</strong></div>
+<div>+2<span><i style="width:100.0%"></i></span><strong>669</strong></div>
+<figcaption>Input tokens for rules alone, a draft, then one or two critiques. Model outputs are excluded. The counts measure cost without grading quality.</figcaption></figure>
+
+[See measurements](https://github.com/KanmegneTabouguie/credit-decision-self-check/blob/main/bench/TOKENS.md) · [Evaluation diagram](#arch-evaluation)
+
+### The proof, measured
+
+[14 verdict cases](https://github.com/KanmegneTabouguie/credit-decision-self-check/blob/main/evals/scenarios.yaml) · [8 routing cases](https://github.com/KanmegneTabouguie/credit-decision-self-check/blob/main/evals/autonomy.yaml)
+
+The verdict is **identical** across the pipeline, the single pass and Reflexion (that is the
+equivalence gate). So **Reflexion buys nothing on the decision**: its cost (195 -> 432 -> 669 tokens)
+is a **quality bet** on the explanation, not a decision bet.
+
+## Security and oversight
+
+In autonomous mode the shadow engine flags disagreements. A separate rule overrides GO on a sanctions signal. This view describes the prototype controls.
+
+[Explore the controls](#arch-security)
+
+### The flip: the roadmap's first genuine agent
 
 Until now (#2, #3, #4) code always decided: those were *workflows*. #5 adds, **opt-in and
 disablable**, a mode where the **model chooses its own tools and sets the verdict** (a tool-calling
 loop). It is the roadmap's first real workflow -> agent flip. The distinction, written up
 [here](https://github.com/KanmegneTabouguie/quote-assistant/blob/main/docs/learning/concepts/workflow-vs-agent.md).
 
-<div class="card">
+<div class="card" data-label="Key insight">
 
 **Autonomy is not forbidden, it is wrapped.** Four guardrails, all in code: a **kill-switch** (OFF by
-default, so everything escalates to a human until it is armed); a **sanctions legal floor** (a model
-`GO` on a sanctions hit becomes `NO_GO` - lending to a sanctioned party is illegal, not a credit
-judgement); a **deterministic shadow** that runs in parallel, **logs every divergence** and never
+default, so everything escalates to a human until it is armed); a **sanctions rule** (a model
+`GO` on a sanctions hit becomes `NO_GO`); a **deterministic shadow** that runs in parallel, **logs every divergence** and never
 overrides; a **bounded loop** and a full **audit**.
 
 </div>
 
-## The honest finding: the model diverged, the shadow caught it
+### The honest finding: the model diverged, the shadow caught it
 
 On a real run against the live gateway, at temperature 0:
 
@@ -102,7 +198,31 @@ On GAMMA (active collective procedure), the model answered `ABSTAIN` while the r
 0 is **not** determinism. That is the whole point of the design: you make a non-deterministic decider
 safe by assuming it drifts, not by trusting it.
 
-## How it is built
+## Observability
+
+For GAMMA SAS the model returned ABSTAIN and the shadow engine returned NO_GO. Audit data separates this disagreement from a forced override. Another run may differ.
+
+[Implementation](https://github.com/KanmegneTabouguie/credit-decision-self-check/blob/main/src/credit_decision_self_check/infrastructure/audit.py)
+
+## Testing and continuous integration
+
+CI compares verdicts, hard flags and routing with YAML references. Explanation quality and live retrieval need separate evaluations.
+
+[GitHub Actions](https://github.com/KanmegneTabouguie/credit-decision-self-check/blob/main/.github/workflows/ci.yml) · [Tests](https://github.com/KanmegneTabouguie/credit-decision-self-check/blob/main/tests/test_eval.py)
+
+<details><summary>Run the offline test</summary>
+
+<div data-file="tests/test_eval.py">
+
+```bash
+uv run pytest -q tests/test_eval.py
+```
+
+</div>
+
+</details>
+
+### How it is built
 
 - a **hexagonal** architecture: the core (rules + grounding) knows nothing of LangGraph / LiteLLM /
   LangChain / the open APIs; you plug those in via **ports**;
@@ -113,7 +233,7 @@ safe by assuming it drifts, not by trusting it.
 - a **credit policy as config** (`credit_policy.json`: min age, excluded sectors, exposure ceiling)
   enforced as a **code veto**, and the **guidelines** (7 EBA/EU/FR docs in R2) **cited only**, never
   decision-making;
-- evaluation in **two homes**: a deterministic golden in CI (a hard gate, 27 cases) and model quality
+- evaluation in **two homes**: a deterministic golden in CI (a hard gate, 14 verdicts and 8 routing cases) and model quality
   in Langfuse (concern + **Recall@3 = 1.00** on retrieval); a **versioned prompt registry** whose
   identity is attached to every generation; and Langfuse observability where **each call is logged
   exactly once**.

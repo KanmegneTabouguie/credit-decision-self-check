@@ -1,0 +1,92 @@
+---
+import { project } from './project'
+import { views } from './diagrams'
+const { en, base, repo } = Astro.props
+const t = (fr, enText) => (en ? enText : fr)
+const p = project[en ? 'en' : 'fr']
+const src = repo + '/blob/main/'
+const doc =
+  src + 'docs/architecture' + (en || !p.translated ? '' : '.fr') + '.md'
+const { info, steps } = p
+---
+
+<div class="explorer" id="explorer">
+  <div
+    class="view-tabs"
+    role="tablist"
+    aria-label={t('Vues d’architecture', 'Architecture views')}
+  >
+    {
+      views.map((view, i) => (
+        <button
+          id={'tab-' + view}
+          role="tab"
+          aria-selected={i === 0 ? 'true' : 'false'}
+          tabindex={i === 0 ? 0 : -1}
+          aria-controls={'arch-' + view}
+        >
+          {info[i][0]}
+        </button>
+      ))
+    }
+  </div>
+  {
+    views.map((view, i) => {
+      const file = base + view + t('-fr', '-en') + '.svg'
+      const code = info[i][2]
+      return (
+        <section
+          class="view-panel"
+          id={'arch-' + view}
+          role="tabpanel"
+          aria-labelledby={'tab-' + view}
+          hidden={i !== 0}
+        >
+          <div class="drawing">
+            <img src={file} alt={info[i][0] + ' · ' + info[i][1]} />
+            {view === 'workflow' &&
+              steps.map(([label], k) => (
+                <button
+                  class="hotspot"
+                  aria-label={label}
+                  aria-controls={'step-' + k}
+                  aria-pressed={k === 0 ? 'true' : 'false'}
+                  style={
+                    'left:15.9722%;top:' + ((63 + 93 * k) / 440) * 100 + '%'
+                  }
+                />
+              ))}
+          </div>
+          <div class="tools">
+            <button data-zoom>{t('Agrandir', 'Enlarge')} ⤢</button>
+            <button data-full>{t('Plein écran', 'Full screen')}</button>
+            <a href={file} download>
+              SVG ↓
+            </a>
+            <button data-copy>{t('Copier le lien', 'Copy link')}</button>
+          </div>
+          <p>{info[i][1]}</p>
+          {view === 'workflow' && (
+            <div class="step-info" aria-live="polite">
+              {steps.map(([label, body, path], k) => (
+                <div id={'step-' + k} hidden={k !== 0}>
+                  <b>
+                    0{k + 1} · {label}
+                  </b>{' '}
+                  {body} <a href={src + path}>Code ↗</a>
+                </div>
+              ))}
+            </div>
+          )}
+          <div class="tools">
+            <a href={doc}>
+              {t('Documentation complète', 'Full documentation')} ↗
+            </a>
+            <a href={src + code}>{t('Code source', 'Source code')} ↗</a>
+            <a href="#decisions">{t('Décisions', 'Decisions')} ↓</a>
+          </div>
+        </section>
+      )
+    })
+  }
+</div>

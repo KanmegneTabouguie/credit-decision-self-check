@@ -1,127 +1,311 @@
 ---
-const { frontmatter } = Astro.props;
-
-const locale = Astro.currentLocale === 'en' ? 'en' : 'fr';
-const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-const frHref = `${base}/`;
-const enHref = `${base}/en/`;
-const rssHref = locale === 'en' ? `${base}/en/rss.xml` : `${base}/rss.xml`;
-const siteFr = 'https://kanmegnetabouguie.github.io/credit-decision-self-check/';
-const siteEn = 'https://kanmegnetabouguie.github.io/credit-decision-self-check/en/';
-
-const ui = {
-  fr: {
-    footer: 'Écrit par Andre Kanmegne, Software Engineer + AI Engineer',
-    code: 'code sur GitHub',
-    portfolio: 'portfolio',
-  },
-  en: {
-    footer: 'Written by Andre Kanmegne, Software Engineer + AI Engineer',
-    code: 'code on GitHub',
-    portfolio: 'portfolio',
-  },
-}[locale];
+import { project } from './project'
+import './post.css'
+import Explorer from './Explorer.astro'
+const [beforeViews, afterViews] = (await Astro.slots.render('default')).split(
+  '<div id="architecture-explorer"></div>',
+)
+if (!afterViews) throw new Error('Missing architecture explorer slot')
+import Hero from './Hero.astro'
+const { headings, frontmatter } = Astro.props
+const en = Astro.currentLocale === 'en'
+const t = (fr: string, eng: string) => (en ? eng : fr)
+const lang = t('fr', 'en')
+const base = import.meta.env.BASE_URL.replace(/\/$/, '') + '/'
+const local = base + t('', 'en/')
+const home = 'https://kanmegne.com/' + lang
+const repo = 'https://github.com/KanmegneTabouguie/credit-decision-self-check'
+const url = new URL(local, Astro.site)
+const title = frontmatter.title
+const { brief: summary, stats, tags, subtitle, evidence, proof } = project[lang]
+const sections = headings.filter((h) => h.depth === 2)
+const results = headings.find(
+  (h) => h.text === t('Résultats et mesures', 'Measured results'),
+).slug
+const toc = t('Sommaire', 'Contents')
+const search = t('Rechercher dans l’article', 'Search article')
+const share = t('Partager', 'Share')
 ---
 
 <!doctype html>
-<html lang={locale}>
+<html lang={lang}>
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{frontmatter.title}</title>
-    <meta name="description" content={frontmatter.description} />
-    <link rel="alternate" type="application/rss+xml" title="Andre Kanmegne: notes" href={rssHref} />
-    <link rel="alternate" hreflang="fr" href={siteFr} />
-    <link rel="alternate" hreflang="en" href={siteEn} />
-    <link rel="alternate" hreflang="x-default" href={siteFr} />
+    <meta charset="UTF-8" /><meta
+      name="viewport"
+      content="width=device-width, initial-scale=1"
+    />
+    <title>{title} · Andre Kanmegne</title>
+    <meta name="description" content={summary} />
+    <meta property="og:title" content={title} /><meta
+      property="og:description"
+      content={summary}
+    />
+    <meta
+      property="og:image"
+      content={new URL(base + 'proof/' + proof + '.png', Astro.site)}
+    />
+    <link rel="canonical" href={url} />
+    {
+      ['fr', 'en', 'x-default'].map((l) => (
+        <link
+          rel="alternate"
+          hreflang={l}
+          href={new URL(base + (l === 'en' ? 'en/' : ''), Astro.site)}
+        />
+      ))
+    }
+    <link rel="alternate" type="application/rss+xml" href={local + 'rss.xml'} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700&family=Roboto:wght@300;400;500;700&display=swap"
       rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
     />
-    <style is:global>
-      /* Google / Material light theme, aligned with kanmegne.com */
-      :root {
-        --ink: #202124;        /* grey-900 */
-        --muted: #5f6368;      /* grey-700 */
-        --bg: #ffffff;
-        --card: #f8f9fa;       /* grey-50 */
-        --accent: #1a73e8;     /* Google Blue */
-        --accent-ink: #1967d2;
-        --accent-tint: #e8f0fe;
-        --line: #dadce0;       /* grey-300 */
-        --radius: 16px;
-      }
-      * { box-sizing: border-box; }
-      body {
-        margin: 0;
-        background: var(--bg);
-        color: var(--ink);
-        font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-        font-size: 18px;
-        line-height: 1.7;
-        letter-spacing: -0.005em;
-        -webkit-font-smoothing: antialiased;
-        text-rendering: optimizeLegibility;
-      }
-      main { max-width: 720px; margin: 0 auto; padding: 48px 20px 72px; }
-      h1, h2, h3 { font-family: "Figtree", "Roboto", sans-serif; letter-spacing: -0.02em; }
-      h1 { font-size: clamp(30px, 5vw, 42px); line-height: 1.15; margin: 0 0 8px; font-weight: 700; }
-      h2 { font-size: 26px; line-height: 1.25; margin: 46px 0 10px; font-weight: 700; }
-      h3 { font-size: 20px; margin: 30px 0 6px; font-weight: 600; }
-      .lead { font-size: 20px; color: var(--muted); line-height: 1.6; }
-      a { color: var(--accent); text-decoration: none; }
-      a:hover { text-decoration: underline; }
-      p { margin: 14px 0; }
-      blockquote {
-        margin: 20px 0; padding: 12px 18px;
-        border-left: 3px solid var(--accent);
-        background: var(--accent-tint);
-        color: #3c4043; border-radius: 0 8px 8px 0;
-      }
-      code {
-        background: #f1f3f4; padding: 1px 6px; border-radius: 6px;
-        font-size: .92em; font-family: "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-      }
-      .card {
-        background: var(--card); border: 1px solid var(--line);
-        border-radius: var(--radius); padding: 18px 22px; margin: 22px 0;
-      }
-      ul { padding-left: 1.2em; }
-      li { margin: 4px 0; }
-      .tag {
-        display: inline-block; background: var(--accent-tint); color: var(--accent-ink);
-        border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 500; margin: 3px 4px 0 0;
-      }
-      table { border-collapse: collapse; width: 100%; margin: 20px 0; font-size: 15px; }
-      th, td { border: 1px solid var(--line); padding: 8px 12px; text-align: left; }
-      th { background: #f1f3f4; font-weight: 600; }
-      img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; margin: 10px 0; }
-      footer {
-        margin-top: 52px; border-top: 1px solid var(--line);
-        padding-top: 16px; color: var(--muted); font-size: 15px;
-      }
-      /* Language switcher */
-      .langbar { display: flex; justify-content: flex-end; gap: 8px; align-items: center; font-size: 14px; }
-      .langbar a { color: var(--muted); text-decoration: none; padding: 2px 8px; border-radius: 999px; }
-      .langbar a.active { color: var(--accent-ink); background: var(--accent-tint); font-weight: 600; }
-      .langbar span { color: var(--line); }
-    </style>
+    <script is:inline>
+      try {
+        document.documentElement.dataset.theme =
+          localStorage.theme ||
+          (matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark'
+            : 'light')
+      } catch {}
+    </script>
   </head>
-  <body>
+  <body id="top">
+    <a class="skip" href="#story">{t('Lire l’article', 'Skip to article')}</a>
+    <header>
+      <div class="wrap bar">
+        <a class="brand" href="#top"><b>AK</b><span>Andre Kanmegne</span></a>
+        <span class="notes">Engineering Notes</span>
+        <a class="wide" href={home}>Portfolio ↗</a><a class="wide" href={repo}
+          >GitHub ↗</a
+        >
+        <button id="search" aria-label={search} title={search + ' (/)'}
+          ><svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            ><circle cx="10" cy="10" r="7"></circle><path d="M15 15l6 6"
+            ></path></svg
+          ></button
+        >
+        <nav class="languages" aria-label="Language">
+          {
+            ['fr', 'en'].map((l) => (
+              <a
+                lang={l}
+                hreflang={l}
+                href={base + (l === 'en' ? 'en/' : '')}
+                aria-current={lang === l ? 'page' : undefined}
+              >
+                {l.toUpperCase()}
+              </a>
+            ))
+          }
+        </nav>
+        <button id="theme" aria-label={t('Changer de thème', 'Switch theme')}
+          ><svg
+            width="21"
+            height="21"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            ><path class="moon" d="M21 13A9 9 0 0111 3a9 9 0 1010 10Z"></path><g
+              class="sun"
+              ><circle cx="12" cy="12" r="4"></circle><path
+                d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"
+              ></path></g
+            ></svg
+          ></button
+        >
+        <button
+          id="menu"
+          aria-label={toc}
+          aria-expanded="false"
+          aria-controls="toc">☰ <span>{toc}</span></button
+        >
+      </div><div id="progress"></div>
+    </header>
     <main>
-      <nav class="langbar" aria-label="Language">
-        <a href={frHref} class={locale === 'fr' ? 'active' : ''} aria-current={locale === 'fr' ? 'page' : undefined}>FR</a>
-        <span>·</span>
-        <a href={enHref} class={locale === 'en' ? 'active' : ''} aria-current={locale === 'en' ? 'page' : undefined}>EN</a>
-      </nav>
-      <slot />
-      <footer>
-        {ui.footer} ·
-        <a href="https://github.com/KanmegneTabouguie/credit-decision-self-check">{ui.code}</a> ·
-        <a href="https://kanmegne.com/en">{ui.portfolio}</a>
-      </footer>
+      <section class="cover">
+        <div class="wrap hero">
+          <div>
+            <div class="eyebrow">
+              <i></i>
+              {t('Étude de cas', 'Case study')} 05　/　AI Engineering
+            </div>
+            <h1>{title}</h1>
+            <p>{subtitle}</p>
+            <div class="byline">
+              Andre Kanmegne　·　{
+                t('Mis à jour le 18 déc. 2026', 'Updated Dec 18, 2026')
+              }　·　<span id="time">15 min</span>
+            </div>
+            <div class="tags">{tags.map((tag) => <span>{tag}</span>)}</div>
+            <div class="actions">
+              <a class="primary" href={'#' + sections[1].slug}
+                >{t('Explorer l’architecture', 'Explore architecture')} ↓</a
+              >
+              <a href={'#' + results}
+                >{t('Voir les résultats', 'Explore results')} ↓</a
+              ><a href={repo}>{t('Code source', 'Source code')} ↗</a>
+            </div>
+          </div>
+          <Hero en={en} />
+        </div>
+      </section>
+      <div class="wrap stats">
+        {
+          stats.map(([n, s]) => (
+            <div>
+              <strong>{n}</strong>
+              {s}
+            </div>
+          ))
+        }
+      </div>
+      <div class="wrap grid">
+        <nav id="toc" aria-label={toc}>
+          <div class="label">{toc}</div>
+          {
+            sections.map((h, i) => {
+              const sub = headings
+                .slice(
+                  headings.indexOf(h) + 1,
+                  sections[i + 1]
+                    ? headings.indexOf(sections[i + 1])
+                    : undefined,
+                )
+                .filter((x) => x.depth === 3)
+              return (
+                <div class="group">
+                  <div>
+                    <a href={'#' + h.slug}>
+                      <small>{String(i + 1).padStart(2, '0')}</small>
+                      {h.text}
+                    </a>
+                    {sub.length > 0 && (
+                      <button aria-label={h.text} aria-expanded="false">
+                        ⌄
+                      </button>
+                    )}
+                  </div>
+                  {sub.length > 0 && (
+                    <div class="subs" hidden>
+                      {sub.map((x) => (
+                        <a href={'#' + x.slug}>{x.text}</a>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )
+            })
+          }
+        </nav>
+        <article id="story">
+          <div class="brief">
+            <b class="label">{t('En bref', 'TL;DR')}</b><p>{summary}</p>
+          </div>
+          <Fragment set:html={beforeViews} /><Explorer
+            {en}
+            {base}
+            {repo}
+          /><Fragment set:html={afterViews} />
+          <section class="author">
+            <div class="label">
+              {t('À propos de l’auteur', 'About the author')}
+            </div>
+            <h2>Andre Kanmegne</h2><strong>Software & AI Engineer</strong>
+            <p>
+              {
+                t(
+                  'Je conçois des applications qui associent IA générative, automatisation et pratiques de génie logiciel.',
+                  'I build applications that combine generative AI, automated workflows and software engineering practices.',
+                )
+              }
+            </p>
+            <div class="links">
+              <a href={home}>Portfolio ↗</a><a
+                href="https://github.com/KanmegneTabouguie">GitHub ↗</a
+              ><a href="https://www.linkedin.com/in/andre-kanmegne-dev"
+                >LinkedIn ↗</a
+              >
+            </div>
+          </section>
+          <section class="related">
+            <div class="label">{t('Pour aller plus loin', 'Keep reading')}</div>
+            <a
+              href={'https://kanmegnetabouguie.github.io/quote-assistant/' +
+                t('', 'en/')}>02 · Quote Assistant ↗</a
+            >
+            <a
+              href={repo +
+                '/blob/main/docs/architecture' +
+                (en || !project[lang].translated ? '' : '.fr') +
+                '.md'}
+              >{t('Documentation technique', 'Technical documentation')} ↗</a
+            >
+          </section>
+        </article>
+        <aside>
+          <div class="label">{t('Le projet', 'Project')}</div>
+          <a href={repo}>GitHub ↗</a><a href={home}>Portfolio ↗</a>
+          <div class="label">{t('Repères', 'Highlights')}</div>
+          {
+            stats.slice(0, 2).map(([v, label]) => (
+              <p>
+                <strong>{v}</strong> {label}
+              </p>
+            ))
+          }
+          <a href={repo + '/blob/main/' + evidence}
+            >{t('Voir les mesures', 'View evidence')} ↗</a
+          >
+          <div class="label">{share}</div>
+          <a
+            id="linkedin"
+            href={'https://www.linkedin.com/sharing/share-offsite/?url=' +
+              encodeURIComponent(url.href)}
+            target="_blank"
+            rel="noopener">LinkedIn ↗</a
+          >
+          <button id="copyLink">{t('Copier le lien', 'Copy link')}</button>
+          <a class="up" href="#top">↑ {t('Retour en haut', 'Back to top')}</a>
+        </aside>
+      </div>
     </main>
+    <footer class="wrap">
+      © 2026 Andre Kanmegne <a href={local + 'rss.xml'}>RSS ↗</a>
+    </footer>
+    <a
+      id="floatTop"
+      hidden
+      href="#top"
+      aria-label={t('Retour en haut', 'Back to top')}>↑</a
+    >
+    <dialog id="finder">
+      <form method="dialog">
+        <button aria-label={t('Fermer', 'Close')}>×</button>
+      </form>
+      <label for="query">{search}</label><input
+        id="query"
+        type="search"
+        autocomplete="off"
+        autofocus
+      /><div id="matches"></div>
+    </dialog>
+    <dialog id="zoom">
+      <form method="dialog">
+        <button aria-label={t('Fermer', 'Close')}>×</button>
+      </form><img alt="" /><p></p>
+    </dialog>
+    <div id="status" role="status"></div>
+    <script>
+      import './reader.js'
+    </script>
   </body>
 </html>
